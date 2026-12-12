@@ -1,4 +1,5 @@
 from lib import *
+
 f = Fig("fig-4-serve-txn", "The serve transaction",
         "serve takes an advisory lock once at start, consumes a batch outside the transaction, then collapses, upserts and advances the offset in one Postgres transaction.", 1456, 1020)
 f.heading("The serve transaction", "(one Postgres transaction per poll batch)")

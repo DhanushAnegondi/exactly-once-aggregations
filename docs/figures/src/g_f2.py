@@ -1,4 +1,5 @@
 from lib import *
+
 f = Fig("fig-2-checkpoint-2pc", "Checkpoint barrier and two-phase commit",
         "The sink transaction is open since checkpoint N-1; the barrier flushes and pre-commits it; records become visible to read_committed only after checkpoint complete.", 1456, 1280)
 f.heading("Checkpoint barrier and two-phase commit", "(one checkpoint = one commit unit, every 30 s)")

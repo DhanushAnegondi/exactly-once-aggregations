@@ -21,3 +21,6 @@ Recurring failure patterns. Newest on top. Each: pattern, why, the check that no
 - I-008 (L-018): external-provider delegates (Neon, Sol) write no trace rows; their handoff lists tool-call count and skills.
 - I-009 (L-019): an agent loads every skill its definition and PLAN row list, and names each Skill call in the handoff.
 - I-010 (lakehouse, replay-engine): verify loops cost hours. One review round per milestone; a second round only for a blocking finding.
+- L-007 (2026-12-12, lead): pushed e3bca50..4c2 after linting only the changed files; new files under docs/figures/src
+  failed `ruff check .`, which CI runs on the whole repo. Rule: before every push run exactly what CI runs
+  (`uv run ruff check . && uv run pytest tests/unit -q`), not a per-file subset.

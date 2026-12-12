@@ -1,4 +1,5 @@
 from lib import *
+
 f = Fig("fig-1-hops", "Exactly once, hop by hop",
         "Four hops from Coinbase to serve.agg_1m, each with one invariant and one commit unit.", 1456, 1180)
 f.heading("Exactly once, hop by hop", "(each hop: one invariant, one commit unit)")

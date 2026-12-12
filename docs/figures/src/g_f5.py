@@ -1,4 +1,5 @@
 from lib import *
+
 f = Fig("fig-5-late-correction", "Late path and Spark correction",
         "A late trade lands in trades_late and makes its day dirty; for a given --day, Spark gates, recomputes from trades, diffs by kind, and with --apply writes the correction kinds in one transaction keyed by run_id; bug kinds are recorded and paged, not applied.", 1456, 960)
 f.heading("Late path and Spark correction", "(a late trade makes day D dirty; --day D recomputes it)")

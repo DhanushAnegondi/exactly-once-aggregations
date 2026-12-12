@@ -1,4 +1,6 @@
-import sys, pathlib
+import pathlib
+import sys
+
 from playwright.sync_api import sync_playwright
 
 OUT = pathlib.Path(__file__).resolve().parents[1]
@@ -24,8 +26,8 @@ with sync_playwright() as p:
     for n in names:
         pg = b.new_page(viewport={"width": 1456, "height": 900}, device_scale_factor=2)
         errs = []
-        pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
-        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.on("console", lambda m, errs=errs: errs.append(m.text) if m.type == "error" else None)
+        pg.on("pageerror", lambda e, errs=errs: errs.append(str(e)))
         pg.goto(f"file://{OUT}/{n}.html")
         pg.evaluate("document.fonts.ready")
         pg.wait_for_timeout(300)

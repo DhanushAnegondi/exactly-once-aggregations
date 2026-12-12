@@ -1,4 +1,5 @@
-import base64, pathlib
+import base64
+import pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -116,12 +117,12 @@ class Fig:
     def save(self):
         OUT.mkdir(parents=True, exist_ok=True)
         css = (
-            "@font-face{font-family:Inter;font-weight:400;font-style:normal;src:url(data:font/woff2;base64,%s) format('woff2')}"
-            "@font-face{font-family:Inter;font-weight:700;font-style:normal;src:url(data:font/woff2;base64,%s) format('woff2')}"
-            "@font-face{font-family:Inter;font-weight:400;font-style:italic;src:url(data:font/woff2;base64,%s) format('woff2')}"
-            "@font-face{font-family:'JetBrains Mono';font-weight:100 800;src:url(data:font/woff2;base64,%s) format('woff2')}"
-            "html,body{margin:0;background:#fff}svg{display:block;max-width:100%%;height:auto}"
-        ) % (b64(INTER / "Inter-Regular.woff2"), b64(INTER / "Inter-Bold.woff2"), b64(INTER / "Inter-Italic.woff2"), b64(FONTS / "JetBrainsMono.woff2"))
+            "@font-face{{font-family:Inter;font-weight:400;font-style:normal;src:url(data:font/woff2;base64,{}) format('woff2')}}"
+            "@font-face{{font-family:Inter;font-weight:700;font-style:normal;src:url(data:font/woff2;base64,{}) format('woff2')}}"
+            "@font-face{{font-family:Inter;font-weight:400;font-style:italic;src:url(data:font/woff2;base64,{}) format('woff2')}}"
+            "@font-face{{font-family:'JetBrains Mono';font-weight:100 800;src:url(data:font/woff2;base64,{}) format('woff2')}}"
+            "html,body{{margin:0;background:#fff}}svg{{display:block;max-width:100%;height:auto}}"
+        ).format(b64(INTER / "Inter-Regular.woff2"), b64(INTER / "Inter-Bold.woff2"), b64(INTER / "Inter-Italic.woff2"), b64(FONTS / "JetBrainsMono.woff2"))
         defs = ('<defs><marker id="ah" markerWidth="16" markerHeight="16" refX="15" refY="8" orient="auto" markerUnits="userSpaceOnUse">'
                 '<path d="M0,2 L15,8 L0,14 z" fill="#000"/></marker></defs>')
         html = (

@@ -1,4 +1,5 @@
 from lib import *
+
 H = 2160
 f = Fig("stack", "As-built stack: exactly-once 1-minute trade aggregates",
         "Coinbase feed to ingest, Kafka, Flink, Kafka, serve and Postgres, with a Spark oracle, obskit and dqkit around them, and CI on GitHub Actions.", 1456, H)

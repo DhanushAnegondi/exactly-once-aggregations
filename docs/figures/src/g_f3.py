@@ -1,4 +1,5 @@
 from lib import *
+
 f = Fig("fig-3-event-time", "Event time, watermark and allowed lateness",
         "Where the watermark stands when a trade arrives decides whether it joins the window, re-fires it, or goes to trades_late.", 1456, 920)
 f.heading("Event time, watermark, allowed lateness", "(one 1-minute window ending at W, by trade time)")
