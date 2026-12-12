@@ -1,0 +1,12 @@
+2026-12-12T17:42:53Z
+ Container streamagg-taskmanager-1 Started 
+ Container streamagg-ingest-run-95d45d7ae091 Creating 
+ Container streamagg-ingest-run-95d45d7ae091 Created 
+2026-12-12 17:43:50,394 INFO start trades: committed tail {}
+2026-12-12 17:58:50,397 INFO replayed 8851 trades from /app/data/capture/live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz
+FAIL txn_timeout: void, no pending transaction caught, repeat
+exit=1
+== sink txn timeout of the running job (broker view)
+CoordinatorId	TransactionalId      	ProducerId	ProducerEpoch	TransactionState	TransactionTimeoutMs	CurrentTransactionStartTimeMs	TransactionDurationMs	TopicPartitions	
+1            	streamagg-agg1m-0-228	15393     	0            	Empty           	900000              	None                         	None                 	               	
+== taskmanager producer config

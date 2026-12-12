@@ -18,6 +18,8 @@ Capture: `data/capture/live-20261212-from20261212T103400Z40m-from20261212T103400
 | T4 1200, T4 300 | 20 min: held trades in `trades_late`, correction, `--check` exit 0; 5 min: re-fires only | not run | OPEN |
 | T5 | uids restore state; removing `sink-trades-late` fails until `--allowNonRestoredState`; conflicts 0 | not run | OPEN |
 | T2 stage A (fixed harness) | job on standby; epoch bumped; old TM logs `ProducerFencedException`; 0 dup, 0 missing | `PASS zombie_taskmanager: epochs {'streamagg-agg1m-0-221': 0, ... '-0-217': 4} -> {'-0-221': 1, ... '-0-217': 5} fenced_log_lines=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0` (exit 0) | FAIL vs design: 3 of 4 items met, no `ProducerFencedException` (below) |
+| T3 60000 stage A | missing only for the recorded pending txns | `FAIL txn_timeout: void, no pending transaction caught, repeat` (exit 1) | VOID; the one rerun was not run (below) |
+| T3 900000 stage A | 0 missing | `FAIL txn_timeout: void, no pending transaction caught, repeat` (exit 1) | VOID |
 | T10 rerun (stage A) | second serve: `pg_try_advisory_lock` fails, exits non-zero | `WARNING:streamagg.serve:another serve holds the lock; exiting` (exit 69) | PASS |
 
 ## Stage A (run_id 2026-12-12-M3.1-drills-A)
@@ -97,3 +99,19 @@ the observation; Flink source not re-read). Fix: one priming read, wait 3 s, the
 `t5_variants.py` (written, not run) adds what `drill.py savepoint_redeploy` does not cover: it restores a reordered
 variant and a variant without `sink-trades-late` (first without the flag, then with `--allowNonRestoredState`) from
 savepoints, then goes back to `flink_job.py`.
+
+## T3 stage A: both runs void
+Commands: `uv run python scripts/drill.py txn_timeout <15-min slice> --param 60000` (17:22-17:39 UTC) and
+`--param 900000` (17:43-17:59 UTC), each after `docker compose restart taskmanager` (`t3-60000-verdict.txt`,
+`t3-900000-verdict.txt`). Both printed the void line: `kafka-transactions.sh list`, read just after the kill, showed
+no `streamagg-agg1m` id in Ongoing, PrepareCommit or PrepareAbort.
+- Pause or kill: a kill does not end a transaction on the broker, so pausing is not what is needed to see a pending
+  txn. The drill was not changed.
+- Suspected cause (not verified): the agg sink writes only when a 1-minute window fires, and the kill comes 3 s or
+  more after a checkpoint completes (the `watermark_ms` reads). The open txn then usually has no records yet, so the
+  broker shows it `Empty`. The fix to try is timing: kill right after a window fires and before the next checkpoint.
+  That is a harness change with a failing test first, and it is left for the next stage.
+- The 60000 rerun the brief allows was not run. Running it would have left the job at 60000 with no calls left in the
+  budget (L-009), so 900000 was run instead to put the job back.
+- End state: the broker shows the newest agg sink id `streamagg-agg1m-0-228` with `TransactionTimeoutMs 900000`
+  (in `t3-900000-verdict.txt`). The TaskManager log printed no `transaction.timeout.ms` line in the last 10 min.

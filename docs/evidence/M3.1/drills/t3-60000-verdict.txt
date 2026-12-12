@@ -1,0 +1,7 @@
+2026-12-12T17:22:32Z
+ Container streamagg-ingest-run-2e2cfac346f4 Creating 
+ Container streamagg-ingest-run-2e2cfac346f4 Created 
+2026-12-12 17:23:19,678 INFO start trades: committed tail {}
+2026-12-12 17:38:19,685 INFO replayed 8851 trades from /app/data/capture/live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz
+FAIL txn_timeout: void, no pending transaction caught, repeat
+exit=1
