@@ -15,29 +15,46 @@ BOOTSTRAP = "localhost:9092"
 def _password() -> str:
     if "PGPASSWORD" in os.environ:
         return os.environ["PGPASSWORD"]
-    for line in (ROOT / ".env").read_text().splitlines():
-        if line.startswith("PGPASSWORD="):
-            return line.split("=", 1)[1].strip()
-    raise RuntimeError("PGPASSWORD is neither in the environment nor in .env")
+    for env in (d / ".env" for d in (ROOT, *ROOT.parents)):
+        if env.is_file():
+            for line in env.read_text().splitlines():
+                if line.startswith("PGPASSWORD="):
+                    return line.split("=", 1)[1].strip()
+    raise RuntimeError("PGPASSWORD is neither in the environment nor in a .env above the tests")
 
 
 def _dsn(database: str) -> str:
     return f"postgresql://streamagg:{_password()}@localhost:5432/{database}"
 
 
+def _drop(name: str) -> None:
+    with psycopg.connect(_dsn("postgres"), autocommit=True) as admin:
+        admin.execute(sql.SQL("drop database if exists {} with (force)").format(sql.Identifier(name)))
+
+
 @pytest.fixture(scope="session")
-def pg_dsn() -> Iterator[str]:
-    name = f"streamagg_test_{secrets.token_hex(4)}"
+def pg_template() -> Iterator[str]:
+    name = f"streamagg_tmpl_{secrets.token_hex(4)}"
     with psycopg.connect(_dsn("postgres"), autocommit=True) as admin:
         admin.execute(sql.SQL("create database {}").format(sql.Identifier(name)))
     try:
         with psycopg.connect(_dsn(name)) as conn:
             for path in sorted((ROOT / "sql").glob("*.sql")):
                 conn.execute(path.read_text())
+        yield name
+    finally:
+        _drop(name)
+
+
+@pytest.fixture
+def pg_dsn(pg_template: str) -> Iterator[str]:
+    name = f"streamagg_test_{secrets.token_hex(4)}"
+    with psycopg.connect(_dsn("postgres"), autocommit=True) as admin:
+        admin.execute(sql.SQL("create database {} template {}").format(sql.Identifier(name), sql.Identifier(pg_template)))
+    try:
         yield _dsn(name)
     finally:
-        with psycopg.connect(_dsn("postgres"), autocommit=True) as admin:
-            admin.execute(sql.SQL("drop database if exists {} with (force)").format(sql.Identifier(name)))
+        _drop(name)
 
 
 @pytest.fixture

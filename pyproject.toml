@@ -27,3 +27,7 @@ packages = ["src/streamagg", "src/obskit", "src/dqkit"]
 
 [tool.ruff]
 extend-exclude = [".claude"]
+
+[tool.ruff.lint.per-file-ignores]
+# runs on the spark image's Python 3.10: no datetime.UTC
+"src/streamagg/spark_oracle.py" = ["UP017", "FURB162"]

@@ -52,7 +52,7 @@ services:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,EXTERNAL://localhost:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,EXTERNAL://127.0.0.1:9092
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
@@ -62,6 +62,7 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_LOG_MESSAGE_TIMESTAMP_BEFORE_MAX_MS: 9223372036854775807
       KAFKA_HEAP_OPTS: -Xmx512m -Xms512m
     healthcheck:
       test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:19092"]
@@ -79,8 +80,10 @@ services:
       - bash
       - -ec
       - |
-        for spec in trades:6 trades_late:1 agg_1m:1; do
-          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic $${spec%%:*} --partitions $${spec##*:} --replication-factor 1 --config retention.ms=604800000 --config cleanup.policy=delete
+        for spec in trades:6:-1 trades_late:1:604800000 agg_1m:1:604800000; do
+          IFS=: read -r topic parts retention <<< "$$spec"
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic $$topic --partitions $$parts --replication-factor 1 --config cleanup.policy=delete
+          /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:19092 --alter --entity-type topics --entity-name $$topic --add-config retention.ms=$$retention
         done
 
   jobmanager:

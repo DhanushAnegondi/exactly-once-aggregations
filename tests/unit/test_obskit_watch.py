@@ -92,10 +92,7 @@ def test_healthy_tick_writes_every_metric_and_alerts_on_slow_checkpoint_and_empt
 def test_unreachable_flink_pages_job_down_and_the_kafka_probes_still_run() -> None:
     w, store = watch(flink([], down=True))
     tick(w)
-    assert [(a.name, a.severity) for a in store.alerts][0] == (
-        "job_not_running",
-        "page",
-    )
+    assert (store.alerts[0].name, store.alerts[0].severity) == ("job_not_running", "page")
     assert values(store)["serve_lag_s"] == 10.0
     assert "checkpoint_size_bytes" not in values(store)
 
