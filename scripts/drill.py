@@ -16,6 +16,8 @@ from streamagg.timing import ALLOWED_LATENESS_MS
 ALLOWED_LATENESS_S = ALLOWED_LATENESS_MS / 1000
 EXPIRY_TIMEOUT_MS = 60000
 WINDOW_MS = 60000
+WATERMARK_LAG_LIMIT_S = 60
+METRIC_FETCH_S = 3
 PENDING_STATES = {"Ongoing", "PrepareCommit", "PrepareAbort"}
 SINK_PREFIX = "streamagg"
 WINDOWS_SQL = "copy (select count(*) from serve.agg_1m) to stdout with csv"
@@ -67,6 +69,16 @@ def txn_timeout_verdict(pending: list[str], report: Report, down_ms: int, timeou
     return verdict("txn_timeout", ok, f"case={case} pending={pending} down_ms={down_ms} timeout_ms={timeout_ms} lost_outside_pending_interval={len(outside)} {report.summary()}")
 
 
+def replay_lag_s(base: datetime, began_s: float, now_s: float, wm_ms: float) -> float:
+    return base.timestamp() + now_s - began_s - wm_ms / 1000
+
+
+def idle_partition_verdict(wms: tuple[float, float], rows: tuple[float, float], lags: tuple[float, float], report: Report) -> str:
+    ok = wms[1] > wms[0] and rows[1] > rows[0] and max(lags) < WATERMARK_LAG_LIMIT_S and report.ok
+    evidence = f"watermark_advance_ms={wms[1] - wms[0]:.0f} watermark_lag_s={lags[0]:.1f},{lags[1]:.1f} windows {rows[0]:g}->{rows[1]:g} {report.summary()}"
+    return verdict("idle_partition", ok, evidence)
+
+
 def late_burst_verdict(hold_s: float, late_records: int, check_exit: int) -> str:
     expect_late = hold_s > ALLOWED_LATENESS_S
     ok = (late_records > 0) == expect_late and check_exit == 0
@@ -96,9 +108,12 @@ def scalar(run: Run, sql: str) -> float:
 
 
 def watermark_ms(client: httpx.Client, sleep: Callable[[float], None] = time.sleep, polls: int = 60) -> float:
+    jid = job_status(client).jid
     for _ in range(polls):
+        watermark_lag_s(client, jid, datetime.now(UTC))
+        sleep(METRIC_FETCH_S)
         now = datetime.now(UTC)
-        lag = watermark_lag_s(client, job_status(client).jid, now)
+        lag = watermark_lag_s(client, jid, now)
         if lag is not None:
             return now.timestamp() * 1000 - lag * 1000
         sleep(5)
@@ -122,14 +137,14 @@ def start(client: httpx.Client, file: Path, holds: dict[str, float], interval_ms
 
 def idle_partition(client: httpx.Client, file: Path, hold_s: float = 180) -> str:
     trades, replay = start(client, file, {"DOGE-USD": hold_s, "LTC-USD": hold_s})
+    base, began = min(t.time for t in trades), time.time()
     time.sleep(40)
-    wm1, rows1 = watermark_ms(client), scalar(sh, WINDOWS_SQL)
+    wm1, lag1, rows1 = (wm := watermark_ms(client)), replay_lag_s(base, began, time.time(), wm), scalar(sh, WINDOWS_SQL)
     time.sleep(70)
-    wm2, rows2 = watermark_ms(client), scalar(sh, WINDOWS_SQL)
+    wm2, lag2, rows2 = (wm := watermark_ms(client)), replay_lag_s(base, began, time.time(), wm), scalar(sh, WINDOWS_SQL)
     replay.wait()
     report, _ = chaos.settle(sh, trades)
-    ok = wm2 > wm1 and rows2 > rows1 and report.ok
-    return verdict("idle_partition", ok, f"watermark_advance_ms={wm2 - wm1:.0f} windows {rows1:g}->{rows2:g} {report.summary()}")
+    return idle_partition_verdict((wm1, wm2), (rows1, rows2), (lag1, lag2), report)
 
 
 def zombie_taskmanager(client: httpx.Client, file: Path, pause_s: float = 90) -> str:

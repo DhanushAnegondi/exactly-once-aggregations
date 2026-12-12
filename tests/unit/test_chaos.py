@@ -525,7 +525,7 @@ def test_drill_targets_a_standby_taskmanager_that_only_starts_under_the_drill_pr
 
 
 def test_watermark_ms_waits_for_the_first_watermark_instead_of_crashing():
-    marks = iter(["-9223372036854775808", "-9223372036854775808", "1797070000000"])
+    marks = iter(["-9223372036854775808", "-9223372036854775808", "-9223372036854775808", "1797070000000"])
     naps = []
 
     def handler(request):
@@ -538,7 +538,7 @@ def test_watermark_ms_waits_for_the_first_watermark_instead_of_crashing():
 
     client = httpx.Client(base_url="http://flink", transport=httpx.MockTransport(handler))
     assert drill.watermark_ms(client, sleep=naps.append) == pytest.approx(1797070000000, abs=1)
-    assert len(naps) == 2
+    assert naps == [drill.METRIC_FETCH_S, 5, drill.METRIC_FETCH_S]
 
 
 def test_taskmanagers_counts_registered_taskmanagers():
@@ -547,3 +547,33 @@ def test_taskmanagers_counts_registered_taskmanagers():
 
     client = httpx.Client(base_url="http://flink", transport=httpx.MockTransport(handler))
     assert drill.taskmanagers(client) == 2
+
+
+def test_replay_lag_is_the_replay_position_minus_the_watermark():
+    base = datetime(2026, 12, 12, 10, 34, tzinfo=UTC)
+    wm_ms = datetime(2026, 12, 12, 10, 35, 10, tzinfo=UTC).timestamp() * 1000
+    assert drill.replay_lag_s(base, began_s=1000.0, now_s=1100.0, wm_ms=wm_ms) == pytest.approx(30.0)
+
+
+def test_idle_partition_fails_when_the_watermark_trails_the_replay_by_a_minute_or_more():
+    clean = chaos.Report([], [], [], [], [])
+    assert drill.idle_partition_verdict((1000, 71000), (5, 9), (20.0, 59.9), clean).startswith("PASS")
+    assert drill.idle_partition_verdict((1000, 71000), (5, 9), (20.0, 60.0), clean).startswith("FAIL")
+    assert drill.idle_partition_verdict((1000, 1000), (5, 9), (20.0, 20.0), clean).startswith("FAIL")
+    assert drill.idle_partition_verdict((1000, 71000), (5, 5), (20.0, 20.0), clean).startswith("FAIL")
+    assert drill.idle_partition_verdict((1000, 71000), (5, 9), (20.0, 20.0), chaos.Report([KEY_BTC_10], [], [], [], [])).startswith("FAIL")
+
+
+def test_watermark_ms_returns_the_fresh_read_not_the_stale_one_the_async_metric_fetcher_serves_first():
+    marks = iter(["1797070000000", "1797070070000"])
+
+    def handler(request):
+        path = request.url.path
+        if path == "/jobs/overview":
+            return httpx.Response(200, json={"jobs": [{"jid": "j1", "name": "streamagg", "state": "RUNNING", "start-time": 1}]})
+        if path == "/jobs/j1":
+            return httpx.Response(200, json={"vertices": [{"id": "vw", "name": "TumblingEventTimeWindows -> Map"}]})
+        return httpx.Response(200, json=[{"id": "0.currentInputWatermark", "value": next(marks)}])
+
+    client = httpx.Client(base_url="http://flink", transport=httpx.MockTransport(handler))
+    assert drill.watermark_ms(client, sleep=lambda s: None) == pytest.approx(1797070070000, abs=1)
