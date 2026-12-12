@@ -68,3 +68,58 @@ Other failed rows (one-off, root cause in one line, no lesson):
 Loops (3+ identical Bash in one agent): etl-developer a71b2003 ran `git checkout src/streamagg/serve.py` 3 times (rows 797, 799, 805) and the same PGPASSWORD pytest line 3 times (rows 776, 783, 795), each run separated by a source edit. Judged edit-and-rerun cycles, not stuck loops: every call returned ok and the file changed between calls. No agent hit 60 calls.
 
 Brief rule check: I-005 repeat (data-quality-checker ad5e4ea4). Brief-template rules added for worktree root and TRACE_CONTEXT.
+
+## M2-M4.1
+
+Source: `ledger/trace.jsonl` rows 1239-1979 (09:05:04 to 11:13:21 UTC; tracer run 2026-12-12-tracer-M2-M4.1 started at 11:13:13). 749 rows: 689 PostToolUse, 20 PostToolUseFailure, 19 SubagentStart, 21 SubagentStop. Lead 164 calls (138 Bash, 7 Workflow, 3 Agent, 3 delegate_task, 1 Write). Subagent PostToolUse rows: 525 across 18 agent runs listed below. Models: the lead's Agent rows give cicd-engineer and code-reviewer `sonnet`; workflow-spawned models are not in the trace, so the PLAN model is listed as "plan". Every run listed has a TRACE_CONTEXT first Bash, except the three M1 fix-round agents (aef1169b, a57dd4d0, aa6957a5), whose echo is in the M0-M1 section.
+
+Neon and Sol delegates (`mcp__t3-code__delegate_task`) write no trace rows (I-008). Lead delegate rows: M1.4 review at 10:32:30 (result in ledger/reviews/M1.4-neon.md, earlier), M3.2 oracle at 10:39:56 (quota failure, partial scripts), M4.1 design review at 10:45:44 (quota, replaced by Sonnet workflow at 10:47:37).
+
+| agent | run_id (TRACE_CONTEXT) | model | window | calls | failed | Skills loaded (Skill tool or SKILL.md Read) | Required by PLAN / CLAUDE.md | missing | loops | status |
+|---|---|---|---|---|---|---|---|---|---|---|
+| cicd-engineer a25f8133 | 2026-12-12-M2.2 | sonnet | 09:05:13-09:09:01, 3 starts (09:05:13, 09:06:09, 09:08:47) | 25 | 3 | ponytail | cicd-data; ponytail-review on diff; poteto-mode | cicd-data, ponytail-review, poteto-mode | none (see resumes) | stopped, CI green (runs 48956411504, 48956617768) |
+| code-reviewer a6aedbcb | 2026-12-12-M1.6w-fix-review | plan | 09:10:21-09:11:37 (1m16) | 11 | 0 | verification-gate | verification-gate | none | none | stopped |
+| code-reviewer a5e591c8 | 2026-12-12-M2.2-review | sonnet | 09:14:15-09:14:45 (30s) | 6 | 0 | cicd-data, verification-gate | code-reviewer for M2.2 | none | none | stopped |
+| code-reviewer a8fe65d3 | 2026-12-12-M1.8-fix-review | plan | 09:32:18-09:38:00 (5m42) | 14 | 0 | verification-gate | verification-gate | none | none | stopped |
+| etl-developer aef1169b (M1.8 fix) | M1 fix echo in M0-M1 section | plan | 09:05-09:32 (open at M1 close) | 72 | 3 | ponytail-review (window only) | spark-engineering, ponytail | none in window | Edit of 3 files 4-5x (edit-and-rerun, not a loop) | stopped 09:32; over 60 calls |
+| etl-developer a57dd4d0 (M1.4 fix) | M1 fix echo in M0-M1 section | plan | 09:05-10:27 (open at M1 close) | 99 | 2 | ponytail-review (window only) | streaming, de-design-principles, ponytail, poteto-mode | poteto-mode not loaded in window | none | stopped 10:27; over 60 calls |
+| python-agent aa6957a5 (M1.6 fix) | M1 fix echo in M0-M1 section | plan | 09:05-09:10 (open at M1 close) | 28 | 2 | ponytail-review | lld-principles, python-standards, ponytail | none in window | none | stopped 09:10 |
+| diagram-maker ab67a5bc | 2026-12-12-M4.1 | plan | 10:33:31-10:42:11 (8m40) | 41 | 0 | stack-diagram, diagram-design | stack-diagram, diagram-design | none | none | stopped, figures merged e9c299a |
+| pipeline-tester a6c6a57f | 2026-12-12-M2.1 | plan | 10:33:32-10:43:35 (10m03) | 56 | 5 | software-testing, ponytail, ponytail-review; Read failed x2 for poteto-mode and principle-test-behavior (worktree path) | pipeline-testing, software-testing, principle-test-behavior-not-implementation; poteto-mode (CLAUDE.md) | pipeline-testing, poteto-mode, principle-test (both Reads failed) | none | stopped, merged 9f3a47b |
+| code-reviewer a9f4b75e | 2026-12-12-M2.1-review | plan | 10:43:35-10:44:23 (48s) | 8 | 0 | pipeline-testing, verification-gate | code-reviewer for M2.1 | none | none | stopped, review SHIP WITH FIXES |
+| pipeline-tester a8836457 | 2026-12-12-M2.1-fix | plan | 10:45:30-10:51:59 (6m29) | 27 | 1 | software-testing, ponytail, ponytail-review, principle-test-behavior (Read ok) | pipeline-testing, principle-test-behavior-not-implementation | pipeline-testing, poteto-mode | none | stopped; fail 10:50:09 pkill exit 144 (L-005 repeat) |
+| design-reviewer a7c27a87 | 2026-12-12-M4.1-design-review | sonnet (Neon fallback) | 10:47:37-10:50:05 (2m28) | 24 | 0 | taste-keeper, verification-gate | design-reviewer (Neon, fallback Sonnet) | none | none | stopped |
+| diagram-maker a5e10d29 | 2026-12-12-M4.1-fix | plan | 10:50:41-10:59:59 (9m18) | 41 | 1 | diagram-design, verification-gate, stack-diagram (Read ok) | stack-diagram, diagram-design | none | none | stopped; fail 10:50:49 exit 2 (cause unverified) |
+| code-reviewer a14323fa | 2026-12-12-M2.1-recheck | plan | 10:51:59-10:52:44 (45s) | 8 | 1 | pipeline-testing, verification-gate | code-reviewer for M2.1 re-check | none | none | stopped; exit 1 at 10:52:23 is the intended mutation RED, benign |
+| fact-checker ad4325bc | 2026-12-12-M3.2-opus | opus (Neon fallback) | 10:56:34-11:00:12 (3m38) | 22 | 0 | verification-gate, agent-contract | fact-checker brief (M3.2) | none | none | stopped; ledger/reviews/M3.2-fact-check.md |
+| design-reviewer a7b33f75 | 2026-12-12-M4.1-recheck | sonnet | 10:59:59-11:01:35 (1m36) | 18 | 1 | verification-gate | design-reviewer | none | none | stopped; exit 1 at 11:00:07 grep over figure HTML (cause unverified) |
+| data-reviewer a1b8c96b | 2026-12-12-M3.2-refute | opus | 11:00:13-11:03:44 (3m31) | 18 | 0 | data-quality | data-reviewer (M3.2 refute) | none | none | stopped |
+| pipeline-maintainer a266a2e2 | 2026-12-12-M3.1-live | plan (Opus) | 11:13:01 start, no end row | 10 | 0 | verification-gate, ponytail, principle-prove-it-works (Read ok) | pipeline-operations, verification-gate, principle-prove-it-works | pipeline-operations | none | async, no SubagentStop in trace; output unverified |
+| lead | - | opus | 09:05-11:13 | 164 | 1 | none (no Skill calls; governor-facing skills not invoked in window) | - | - | Bash across the window: no identical command 3+ times | - |
+
+Failure rows (20), by cause in one line each:
+- 10 worktree guard refusals: 09:05:16 etl aef1169b, 09:05:19 and 09:05:39 cicd a25f, 09:06:50 and 09:07:32 python aa6957a5, 09:10:13 and 09:10:36 etl aef1169b, 10:36:57, 10:40:24, 10:43:01 pipeline-tester a6c6. The brief template's `Root:` line names the main repo, so a worktree spawn copies the wrong root. L-003 repeat.
+- 2 Read misses: 10:33:35 and 10:33:36 pipeline-tester read `.claude/skills/<name>/SKILL.md` under the worktree path, which has no `.claude/skills`. Same as the M1 row 525. Pipeline-tester read the same skill by the main-repo path at 10:45:34 and it worked. L-008.
+- 1 pkill self-match, exit 144, 10:50:09 pipeline-tester: `pkill -f "pytest tests/unit/test_chaos"` in the command that contains that text. L-005 repeat.
+- 2 real lint findings: 09:09:00 etl (ruff format, test_flink_job.py), 10:11:22 etl (ruff I001). Real findings, not tool faults.
+- 1 grep chain exit 1 (09:08:23 cicd docker logs WARN grep; benign no-match), 1 grep exit 1 (10:38:14 lead docker compose ps, benign), 1 exit 2 (10:50:49 diagram-maker chained ls/git log; cause unverified), 1 exit 1 (11:00:07 design-reviewer grep over HTML; cause unverified), 1 exit 1 (10:52:23 code-reviewer intended mutation RED).
+
+Checks:
+- Agents over 60 calls: none in the M2 set. Two M1 fix-round agents went over: etl-developer a57dd4d0 (99 calls, 1h22m) and aef1169b (72 calls). Brief too wide for a multi-finding fix round. L-009.
+- Same agent started 3+ times: cicd-engineer a25f8133 started at 09:05:13, 09:06:09 and 09:08:47 with the same agent_id, after stops at 09:06:08 and 09:08:34. The trace rows carry no `why`, so the reason is unverified. The agent's CI fixes are recorded in L-006 and the M2.2 commits (28f5627, b457dc5). Governor should read the M2.2 section.
+- No status: pipeline-maintainer a266a2e2 (M3.1) is still running at trace end; output file needed before M3.1 is judged.
+- Loops (same tool+args 3+ in one agent): none. The one 3x identical Read (stack.png, 1cae3d00 scratchpad) is a lead row, not an agent; the Edit runs of aef1169b (4-5 per file) are edit-and-rerun cycles.
+
+Skill gaps for the governor (PLAN row and CLAUDE.md):
+- M2.1 pipeline-tester (a6c6 and a8836): pipeline-testing never loaded; poteto-mode never loaded (both Reads failed in a6c6; a8836 never tried). Send-back candidate; the fix round did load principle-test-behavior.
+- M2.2 cicd-engineer: cicd-data never loaded (only code-reviewer a5e5 loaded it); no ponytail-review on its diff. Send-back candidate.
+- M3.1 pipeline-maintainer: pipeline-operations not loaded so far (run still open).
+- No agent in the window loaded poteto-mode. CLAUDE.md's "Process: poteto-mode" is therefore unmet for every builder in M2-M4.1.
+
+Lead process mistakes (from the trace and the repo):
+- Pushed e3bca50..4c2 after linting only changed files; new files under docs/figures/src failed `ruff check .` (L-007, already recorded at 11:11:31).
+- Ran two Neon delegates 6 minutes apart (10:39:56 M3.2, 10:45:44 M4.1) with no quota check; the M4.1 one was replaced at 10:47:37, the M3.2 one failed on quota after writing scripts/rest_oracle.py. L-010.
+- Probe undercount: an early counting probe used `offsets_for_times(10:24)` and read BTC 6,632 instead of the full count; the probe now reads from offset 0 (docs/evidence/M3.2/report.md line 48). L-011.
+- Lessons written from this section: L-008 to L-011 (lessons.md). Brief-template rules added to ledger/brief-template.md: repeats L-003, L-005, I-009; each new lesson also carries its brief rule.
+
+Lead-direct fixes in window: 7932f7f (lint on figure generators), 3566b96 (drill waits for first watermark and standby TM), e3bca50 (re-check fixes), b49cc15 (oracle). 8d8f5f0 (window vertex, watermark) and 420a190-era fixes predate this window.

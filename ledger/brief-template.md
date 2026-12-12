@@ -15,3 +15,10 @@ TRACE_CONTEXT: run_id=<date-milestone>; parent_agent=lead
 - Never poll or sleep; wait for notifications (I-006).
 - Tests first, hand-derived expectations; RED run before code, then GREEN, one mutation on a committed fix (I-007).
 - Before StructuredOutput, check root keys against the schema (L-023).
+- Worktree spawns (L-003 repeat, 10 refusals 09:05-10:43): `Root:` above is the main repo only for main-repo spawns. For a worktree spawn set `Root:` to the worktree path and copy that path into every `cd`; a `cd` to the main repo path is refused.
+- Skills (I-009 repeat: cicd-engineer skipped cicd-data; pipeline-tester skipped pipeline-testing and poteto-mode in M2.1): load every skill the PLAN row lists before the first code edit, and list each one in the handoff as "loaded: <name>". A missing one is a send-back.
+- Read SKILL.md by the main-repo absolute path (L-008), not the worktree path; the Bash guard does not apply to Read.
+- Never `pkill -f PATTERN` where PATTERN appears in the same command (L-005 repeat, exit 144 at 10:50:09). Stop a test process by its PID file.
+- Budget: at 45 tool calls, stop and hand back the open findings and their file list (L-009; two M1 fix rounds ran 72 and 99 calls).
+- Counts from Kafka: read from offset 0 and filter by event time; never seek with `offsets_for_times` (L-011).
+- External-provider delegate: write partial files to the worktree as you go; on a quota error stop and return their paths (L-010).
