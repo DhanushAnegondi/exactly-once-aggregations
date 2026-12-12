@@ -1,0 +1,10 @@
+.git
+.venv
+data
+logs
+.env
+.claude
+ledger
+docs
+tools
+**/__pycache__

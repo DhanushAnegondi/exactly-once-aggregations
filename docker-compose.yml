@@ -20,6 +20,10 @@ x-flink: &flink
       execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
       execution.checkpointing.num-retained: 2
       pipeline.max-parallelism: 128
+      execution.checkpointing.timeout: 2 min
+      restart-strategy.type: fixed-delay
+      restart-strategy.fixed-delay.attempts: 2147483647
+      restart-strategy.fixed-delay.delay: 5 s
 
 x-app: &app
   image: streamagg/app
@@ -27,6 +31,7 @@ x-app: &app
     context: .
     dockerfile: docker/app/Dockerfile
   profiles: [app]
+  restart: on-failure
   mem_limit: 256m
   environment:
     KAFKA_BOOTSTRAP: kafka:19092
@@ -40,7 +45,7 @@ x-app: &app
 services:
   kafka:
     image: apache/kafka:4.4.0
-    ports: ["9092:9092"]
+    ports: ["127.0.0.1:9092:9092"]
     mem_limit: 1g
     volumes: [kafka-data:/var/lib/kafka/data]
     environment:
@@ -56,6 +61,7 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
       KAFKA_HEAP_OPTS: -Xmx512m -Xms512m
     healthcheck:
       test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:19092"]
@@ -80,7 +86,7 @@ services:
   jobmanager:
     <<: *flink
     command: jobmanager
-    ports: ["8081:8081"]
+    ports: ["127.0.0.1:8081:8081"]
     mem_limit: 1200m
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/overview')"]
@@ -102,7 +108,7 @@ services:
 
   postgres:
     image: postgres:17.12
-    ports: ["${PG_PORT:-5432}:5432"]
+    ports: ["127.0.0.1:${PG_PORT:-5432}:5432"]
     mem_limit: 512m
     command: ["postgres", "-c", "shared_buffers=128MB"]
     environment:
@@ -111,7 +117,7 @@ services:
       POSTGRES_PASSWORD: ${PGPASSWORD:?set PGPASSWORD in .env}
     volumes: [pg-data:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "streamagg", "-d", "streamagg"]
+      test: ["CMD", "pg_isready", "-h", "localhost", "-U", "streamagg", "-d", "streamagg"]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -131,7 +137,7 @@ services:
       - bash
       - -ec
       - |
-        shopt -s nullglob
+        ls /sql/*.sql >/dev/null
         psql -v ON_ERROR_STOP=1 -c "create table if not exists public.schema_migration (name text primary key)"
         for f in /sql/*.sql; do
           n=$$(basename $$f)

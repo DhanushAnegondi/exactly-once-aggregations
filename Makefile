@@ -1,7 +1,6 @@
 DC := docker compose
-FLINK_JOB ?= /opt/streamagg/src/streamagg/flink_job.py
 
-.PHONY: up down ps logs topics migrate lint test test-int check flink-run job
+.PHONY: up down topics migrate lint test test-int check job
 
 up:
 	$(DC) up -d --build --wait kafka jobmanager taskmanager postgres
@@ -9,12 +8,6 @@ up:
 
 down:
 	$(DC) --profile app --profile init --profile batch down
-
-ps:
-	$(DC) ps
-
-logs:
-	$(DC) logs -f --tail=100
 
 topics:
 	$(DC) run --rm topics
@@ -33,7 +26,5 @@ test-int:
 
 check: lint test
 
-flink-run:
-	$(DC) exec jobmanager flink run --python $(FLINK_JOB) --pyFiles /opt/streamagg/src
-
-job: flink-run
+job:
+	$(DC) exec -T jobmanager flink run --detached --python /opt/streamagg/src/streamagg/flink_job.py --pyFiles /opt/streamagg/src

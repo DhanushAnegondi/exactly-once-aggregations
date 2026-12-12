@@ -3,6 +3,8 @@
 Recurring failure patterns. Newest on top. Each: pattern, why, the check that now catches it.
 
 ## exactly-once-aggregations
+- L-002 (2026-12-12, M1.1 verify): an infinite restart strategy turns a failing job into RESTARTING forever; `flink run` attached never returns. Rule: after any submit, read job state and `/jobs/<id>/exceptions` from REST within one minute; never wait on an attached run.
+- L-001 (2026-12-12, M1.1 verify): apache/kafka writes to /tmp/kraft-combined-logs unless KAFKA_LOG_DIRS is set; the named volume was unused and a container recreate wiped every topic. Rule: a stateful container's volume is proven by a restart test (`compose restart` then read the state back), not by reading compose.
 
 ## Inherited from replay-engine (DE-04), still binding
 - I-001 (L-001): pstack `poteto-mode`/`principle-*`/`tdd` refuse the Skill tool; load by Read of SKILL.md.
