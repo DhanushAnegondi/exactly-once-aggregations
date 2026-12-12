@@ -11,3 +11,11 @@
 | cicd-engineer a25f (M2.2) | tracer: no `cicd-data` | frontmatter preloads agent-contract, cicd-data | false positive |
 | cicd-engineer a25f (M2.2) | no `ponytail-review`, no `poteto-mode` | trace: only `skill=ponytail` | real skip; not sent back: code-reviewer reviewed the diff, CI green x4. Final gate weighs it |
 | all builders | `poteto-mode` rarely loaded | trace | brief template now names the Read path (L-008) |
+
+## Recorded deviations (lead)
+| Date | Milestone | Deviation | Reason |
+|---|---|---|---|
+| 2026-12-12 | M3.2 | Neon run ended on quota; fact-check and refute on Opus, oracle defects fixed by lead | PLAN fallback; oracle is the independent correctness proof (critical) |
+| 2026-12-12 | M4.1 | design review on Sonnet, not Neon | Neon quota; PLAN fallback |
+| 2026-12-12 | M3.1 | serve T10 exit code and design --cutoff wording fixed by lead, not the M1 owner | small gate findings; lead fixes small findings itself |
+| 2026-12-12 | M4.2 | README part 1 on Opus, not Sonnet | the user criticised the previous project's README; quality over cost |
