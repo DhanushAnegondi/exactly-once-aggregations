@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import chaos
 import drill
 
-from streamagg.trade import Agg, Trade, serialize_trade
+from streamagg.trade import Agg, Trade, serialize_agg, serialize_trade
 
 KEY_BTC_10 = ("BTC-USD", datetime(2026, 12, 12, 10, 0, tzinfo=UTC))
 KEY_BTC_11 = ("BTC-USD", datetime(2026, 12, 12, 10, 1, tzinfo=UTC))
@@ -654,3 +654,80 @@ def test_latency_command_passes_every_interval_that_serves_windows(latency_cli):
     code, lines = latency_cli("1797070075,1797070000\n")
     assert code == 0
     assert [json.loads(line)["p99_s"] for line in lines] == [15.0, 15.0]
+
+
+class FakeConsumer:
+    def __init__(self, high, records=()):
+        self.high, self.records, self.queue = high, list(records), []
+
+    def get_watermark_offsets(self, partition, timeout, cached):
+        return 0, self.high
+
+    def assign(self, partitions):
+        self.queue = [r for r in self.records if r.offset() >= partitions[0].offset]
+
+    def poll(self, timeout):
+        return self.queue.pop(0) if self.queue else None
+
+
+def agg_record(offset, minute):
+    raw = serialize_agg(agg(window_start=datetime(2026, 12, 12, 10, minute, tzinfo=UTC))).encode()
+    return SimpleNamespace(offset=lambda: offset, value=lambda: raw, error=lambda: None)
+
+
+def test_pending_window_ends_are_read_from_the_last_stable_offset_up_to_the_log_end():
+    records = [agg_record(4, 0), agg_record(5, 1), agg_record(6, 2), agg_record(7, 3)]
+    ends = drill.pending_window_ends_ms(FakeConsumer(7, records), FakeConsumer(5))
+    assert ends == [ms(10, 2), ms(10, 3)]
+
+
+@pytest.fixture
+def txn_drill(monkeypatch):
+    run = FakeRun({"kafka-transactions.sh": TXN_LIST})
+    stuck = iter([0, 0, 3])
+    seen = SimpleNamespace(run=run, checkpoint_fails=0)
+
+    def stuck_records(log_end, stable, topic):
+        value = next(stuck, 0)
+        run.cmds.append(["stuck_records", str(value)])
+        return value
+
+    def new_checkpoint(client):
+        if any("unpause" in " ".join(c) for c in run.cmds) and seen.checkpoint_fails:
+            seen.checkpoint_fails -= 1
+            raise TimeoutError("no new checkpoint")
+
+    monkeypatch.setattr(drill, "sh", run)
+    monkeypatch.setattr(drill, "start", lambda client, file, holds, txn_timeout_ms: ([], FakeReplay()))
+    monkeypatch.setattr(drill, "new_checkpoint", new_checkpoint)
+    monkeypatch.setattr(drill, "watermark_ms", lambda client: ms(10, 0))
+    monkeypatch.setattr(drill.kafka, "read_uncommitted", lambda bootstrap: None)
+    monkeypatch.setattr(drill.kafka, "read_committed", lambda bootstrap: None)
+    monkeypatch.setattr(drill.kafka, "stuck_records", stuck_records)
+    monkeypatch.setattr(drill, "pending_window_ends_ms", lambda log_end, stable: [ms(10, 1)])
+    monkeypatch.setattr(drill.time, "sleep", lambda s: None)
+    monkeypatch.setattr(chaos, "settle", lambda run, trades: (CLEAN, None))
+    return seen
+
+
+def test_txn_timeout_pauses_once_agg_1m_holds_an_open_transaction_and_lists_it_while_paused(txn_drill):
+    run = txn_drill.run
+    line = drill.txn_timeout(None, Path("capture.jsonl.gz"), 60000)
+    assert line.startswith("PASS txn_timeout") and "streamagg-agg1m-0-12" in line and "tm=unpaused" in line
+    assert run.index("stuck_records 3") < run.index("pause taskmanager") < run.index("kafka-transactions.sh") < run.index("unpause taskmanager")
+    assert not any(c[-2:] == ["kill", "taskmanager"] for c in run.cmds)
+
+
+def test_txn_timeout_kills_and_restarts_a_paused_taskmanager_that_cannot_rejoin(txn_drill):
+    txn_drill.checkpoint_fails = 1
+    run = txn_drill.run
+    line = drill.txn_timeout(None, Path("capture.jsonl.gz"), 60000)
+    assert "tm=killed_and_restarted" in line
+    assert run.index("unpause taskmanager") < run.index("kill taskmanager") < run.index("start taskmanager")
+
+
+def test_txn_timeout_is_void_and_never_pauses_when_no_open_transaction_with_data_appears(txn_drill, monkeypatch):
+    monkeypatch.setattr(drill.kafka, "stuck_records", lambda log_end, stable, topic: 0)
+    line = drill.txn_timeout(None, Path("capture.jsonl.gz"), 60000)
+    assert line.startswith("FAIL txn_timeout: void")
+    assert not any("pause" in " ".join(c) for c in txn_drill.run.cmds)

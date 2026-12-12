@@ -9,9 +9,12 @@ from pathlib import Path
 import chaos
 import httpx
 from chaos import CONFLICT_SQL, Report, Run, compose, kafka_cmd, psql_cmd, sh
+from confluent_kafka import TopicPartition
 
+from obskit import kafka
 from obskit.flink import job_status, watermark_lag_s
 from streamagg.timing import ALLOWED_LATENESS_MS
+from streamagg.trade import parse_agg
 
 ALLOWED_LATENESS_S = ALLOWED_LATENESS_MS / 1000
 EXPIRY_TIMEOUT_MS = 60000
@@ -21,6 +24,8 @@ METRIC_FETCH_S = 3
 PENDING_STATES = {"Ongoing", "PrepareCommit", "PrepareAbort"}
 AGG_TXN_PREFIX = "streamagg-agg1m-"
 NEWEST_TXN_IDS = 5
+AGG_TOPIC = "agg_1m"
+HOST_BOOTSTRAP = "127.0.0.1:9092"
 STANDBY_UP = compose("--profile", "drill", "up", "-d", "--no-deps", "taskmanager-standby")
 WINDOWS_SQL = "copy (select count(*) from serve.agg_1m) to stdout with csv"
 
@@ -69,6 +74,20 @@ def txn_timeout_verdict(pending: list[str], report: Report, down_ms: int, timeou
     ok = not (outside or report.duplicates or report.mismatched or report.extra) if expired else report.ok
     case = "expiry" if expired else "no_expiry"
     return verdict("txn_timeout", ok, f"case={case} pending={pending} down_ms={down_ms} timeout_ms={timeout_ms} lost_outside_pending_interval={len(outside)} {report.summary()}")
+
+
+def pending_window_ends_ms(log_end, stable) -> list[float]:
+    first = stable.get_watermark_offsets(TopicPartition(AGG_TOPIC, 0), timeout=5.0, cached=False)[1]
+    end = log_end.get_watermark_offsets(TopicPartition(AGG_TOPIC, 0), timeout=5.0, cached=False)[1]
+    log_end.assign([TopicPartition(AGG_TOPIC, 0, first)])
+    ends = []
+    while (msg := log_end.poll(5.0)) is not None:
+        if msg.error() is not None:
+            raise RuntimeError(msg.error())
+        if msg.offset() >= end:
+            break
+        ends.append(parse_agg(msg.value()).window_start.timestamp() * 1000 + WINDOW_MS)
+    return ends
 
 
 def replay_lag_s(base: datetime, began_s: float, now_s: float, wm_ms: float) -> float:
@@ -182,18 +201,31 @@ def txn_timeout(client: httpx.Client, file: Path, timeout_ms: float = 60000, dow
     timeout_ms, down_ms = int(timeout_ms), int(down_s * 1000)
     expiry_case(timeout_ms, down_ms)
     trades, replay = start(client, file, {}, txn_timeout_ms=timeout_ms)
+    log_end, stable = kafka.read_uncommitted(HOST_BOOTSTRAP), kafka.read_committed(HOST_BOOTSTRAP)
     new_checkpoint(client)
-    lo = watermark_ms(client)
-    new_checkpoint(client)
-    hi = watermark_ms(client)
-    kill, restart = chaos.kill_cmds("taskmanager")
-    sh(kill)
-    pending = pending_transactions(sh(kafka_cmd("kafka-transactions.sh", "list")), "streamagg-agg1m")
+    try:
+        chaos.wait(lambda: kafka.stuck_records(log_end, stable, AGG_TOPIC) > 0, "no open agg_1m transaction with data", time.sleep, timeout_s=300, step_s=0.2)
+    except TimeoutError:
+        replay.wait()
+        return verdict("txn_timeout", False, "void, agg_1m never held an open transaction with data, repeat")
+    sh(compose("pause", "taskmanager"))
+    pending = pending_transactions(sh(kafka_cmd("kafka-transactions.sh", "list")), AGG_TXN_PREFIX)
+    ends = pending_window_ends_ms(log_end, stable)
     time.sleep(down_s)
-    sh(restart)
+    sh(compose("unpause", "taskmanager"))
+    tm = "unpaused"
+    try:
+        new_checkpoint(client)
+    except TimeoutError:
+        tm = "killed_and_restarted"
+        for cmd in chaos.kill_cmds("taskmanager"):
+            sh(cmd)
+        new_checkpoint(client)
     replay.wait()
     report, _ = chaos.settle(sh, trades)
-    return txn_timeout_verdict(pending, report, down_ms, timeout_ms, (lo, hi))
+    covered = (min(ends) - 1, max(ends)) if ends else (0.0, 0.0)
+    line = txn_timeout_verdict(pending, report, down_ms, timeout_ms, covered)
+    return f"{line} pending_window_ends={len(ends)} pending_range_ms={covered[0] + 1:.0f}..{covered[1]:.0f} tm={tm}"
 
 
 def late_burst(client: httpx.Client, file: Path, hold_s: float = 1200) -> str:

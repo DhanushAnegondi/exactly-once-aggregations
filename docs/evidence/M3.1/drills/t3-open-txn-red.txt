@@ -1,0 +1,59 @@
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+_ test_pending_window_ends_are_read_from_the_last_stable_offset_up_to_the_log_end _
+
+    def test_pending_window_ends_are_read_from_the_last_stable_offset_up_to_the_log_end():
+        records = [agg_record(4, 0), agg_record(5, 1), agg_record(6, 2), agg_record(7, 3)]
+        ends = drill.pending_window_ends_ms(FakeConsumer(7, records), FakeConsumer(5))
+>       assert ends == [ms(10, 2), ms(10, 3)]
+E       assert [] == [179706972000...97069780000.0]
+E         
+E         Right contains 2 more items, first extra item: 1797069720000.0
+E         Use -v to get more diff
+
+tests/unit/test_chaos.py:681: AssertionError
+_ test_txn_timeout_pauses_once_agg_1m_holds_an_open_transaction_and_lists_it_while_paused _
+
+txn_drill = namespace(run=<test_chaos.FakeRun object at 0x7cdcf838f8c0>, checkpoint_fails=0)
+
+    def test_txn_timeout_pauses_once_agg_1m_holds_an_open_transaction_and_lists_it_while_paused(txn_drill):
+        run = txn_drill.run
+        line = drill.txn_timeout(None, Path("capture.jsonl.gz"), 60000)
+>       assert line.startswith("PASS txn_timeout") and "streamagg-agg1m-0-12" in line and "tm=unpaused" in line
+E       assert (True and 'streamagg-agg1m-0-12' in "PASS txn_timeout: case=expiry pending=['streamagg-agg1m-0-12'] down_ms=180000 timeout_ms=60000 lost_outside_pending_interval=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0" and 'tm=unpaused' in "PASS txn_timeout: case=expiry pending=['streamagg-agg1m-0-12'] down_ms=180000 timeout_ms=60000 lost_outside_pending_interval=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0")
+E        +  where True = <built-in method startswith of str object at 0x7cdcf8367d70>('PASS txn_timeout')
+E        +    where <built-in method startswith of str object at 0x7cdcf8367d70> = "PASS txn_timeout: case=expiry pending=['streamagg-agg1m-0-12'] down_ms=180000 timeout_ms=60000 lost_outside_pending_interval=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0".startswith
+
+tests/unit/test_chaos.py:716: AssertionError
+_ test_txn_timeout_kills_and_restarts_a_paused_taskmanager_that_cannot_rejoin __
+
+txn_drill = namespace(run=<test_chaos.FakeRun object at 0x7cdcf8488500>, checkpoint_fails=1)
+
+    def test_txn_timeout_kills_and_restarts_a_paused_taskmanager_that_cannot_rejoin(txn_drill):
+        txn_drill.checkpoint_fails = 1
+        run = txn_drill.run
+        line = drill.txn_timeout(None, Path("capture.jsonl.gz"), 60000)
+>       assert "tm=killed_and_restarted" in line
+E       assert 'tm=killed_and_restarted' in "PASS txn_timeout: case=expiry pending=['streamagg-agg1m-0-12'] down_ms=180000 timeout_ms=60000 lost_outside_pending_interval=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0"
+
+tests/unit/test_chaos.py:725: AssertionError
+_ test_txn_timeout_is_void_and_never_pauses_when_no_open_transaction_with_data_appears _
+
+txn_drill = namespace(run=<test_chaos.FakeRun object at 0x7cdcf848af30>, checkpoint_fails=0)
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7cdcf84891f0>
+
+    def test_txn_timeout_is_void_and_never_pauses_when_no_open_transaction_with_data_appears(txn_drill, monkeypatch):
+        monkeypatch.setattr(drill.kafka, "stuck_records", lambda log_end, stable, topic: 0)
+        line = drill.txn_timeout(None, Path("capture.jsonl.gz"), 60000)
+>       assert line.startswith("FAIL txn_timeout: void")
+E       assert False
+E        +  where False = <built-in method startswith of str object at 0x7cdcf84a1530>('FAIL txn_timeout: void')
+E        +    where <built-in method startswith of str object at 0x7cdcf84a1530> = "PASS txn_timeout: case=expiry pending=['streamagg-agg1m-0-12'] down_ms=180000 timeout_ms=60000 lost_outside_pending_interval=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0".startswith
+
+tests/unit/test_chaos.py:732: AssertionError
+=========================== short test summary info ============================
+FAILED tests/unit/test_chaos.py::test_pending_window_ends_are_read_from_the_last_stable_offset_up_to_the_log_end
+FAILED tests/unit/test_chaos.py::test_txn_timeout_pauses_once_agg_1m_holds_an_open_transaction_and_lists_it_while_paused
+FAILED tests/unit/test_chaos.py::test_txn_timeout_kills_and_restarts_a_paused_taskmanager_that_cannot_rejoin
+FAILED tests/unit/test_chaos.py::test_txn_timeout_is_void_and_never_pauses_when_no_open_transaction_with_data_appears
+4 failed, 58 deselected in 0.26s
