@@ -1,0 +1,25 @@
+E         	at org.apache.flink.client.cli.CliFrontend.run(CliFrontend.java:230)
+E         	at org.apache.flink.client.cli.CliFrontend.parseAndRun(CliFrontend.java:1261)
+E         	at org.apache.flink.client.cli.CliFrontend.lambda$mainInternal$11(CliFrontend.java:1355)
+E         	at org.apache.flink.runtime.security.contexts.NoOpSecurityContext.runSecured(NoOpSecurityContext.java:28)
+E         	at org.apache.flink.client.cli.CliFrontend.mainInternal(CliFrontend.java:1355)
+E         	at org.apache.flink.client.cli.CliFrontend.main(CliFrontend.java:1323)
+E         Caused by: java.nio.file.NoSuchFileException: /tmp/pyflink/0abc621b-0cd1-4d44-8071-4955b8ba3727/bc9260fe-4db9-4ccb-b381-bfb46936ac64/flink_job.py
+E         	at java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+E         	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+E         	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+E         	at java.base/sun.nio.fs.UnixPath.toRealPath(Unknown Source)
+E         	at org.apache.flink.client.python.PythonEnvUtils.addToPythonPath(PythonEnvUtils.java:310)
+E         	at org.apache.flink.client.python.PythonEnvUtils.preparePythonEnvironment(PythonEnvUtils.java:227)
+E         	at org.apache.flink.client.python.PythonEnvUtils.launchPy4jPythonClient(PythonEnvUtils.java:493)
+E         	at org.apache.flink.client.python.PythonDriver.main(PythonDriver.java:98)
+E         	... 15 more
+E         
+E       assert None
+
+tests/flink/test_flink_job.py:94: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+%3|1797063004.703|FAIL|rdkafka#producer-2| [thrd:localhost:9092/1]: localhost:9092/1: Connect to ipv6#[::1]:9092 failed: Connection refused (after 0ms in state CONNECT)
+=========================== short test summary info ============================
+SKIPPED [1] tests/flink/test_flink_job.py:132: kills the shared taskmanager
+1 skipped, 2 errors in 5.05s

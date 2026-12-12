@@ -1,0 +1,4 @@
+prefix probe_5c0aa38e_ job 944bea3bff5735aa52e7856a386f9abe
+step 1: uncommitted=1 committed=[(0, 2)]
+step 2: uncommitted=2 committed=[(0, 2), (0, 3)]
+step 3: uncommitted=3 committed=[(0, 2), (0, 3), (1, 1)]

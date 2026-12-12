@@ -1,0 +1,13 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /home/user/Downloads/Vertical/exactly-once-aggregations/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/user/Downloads/Vertical/exactly-once-aggregations
+configfile: pyproject.toml
+plugins: anyio-4.16.0
+collecting ... collected 3 items
+
+tests/flink/test_flink_job.py::test_agg_is_invisible_to_read_committed_until_its_checkpoint_completes PASSED [ 33%]
+tests/flink/test_flink_job.py::test_late_trade_refires_inside_lateness_and_goes_to_trades_late_beyond_it PASSED [ 66%]
+tests/flink/test_flink_job.py::test_restore_after_taskmanager_kill_commits_each_fire_once PASSED [100%]
+
+======================== 3 passed in 171.06s (0:02:51) =========================

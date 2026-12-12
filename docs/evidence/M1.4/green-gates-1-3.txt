@@ -1,0 +1,20 @@
+        produce(topics["trades"], [T4_IN_LATENESS])
+    
+        uncommitted = consume(topics["agg_1m"], "read_uncommitted", 2, 60)
+        committed_before = consume(topics["agg_1m"], "read_committed", 2, 5)
+        checkpoint(job_id)
+        committed_after = consume(topics["agg_1m"], "read_committed", 2, 60)
+    
+        assert [parse_agg(v) for v in uncommitted] == [FIRE_00_A, FIRE_00_B]
+        assert FIRE_00_B not in [parse_agg(v) for v in committed_before]
+>       assert [parse_agg(v) for v in committed_after] == [FIRE_00_A, FIRE_00_B]
+E       AssertionError: assert [] == [Agg(product_...t_trade_id=4)]
+E         
+E         Right contains 2 more items, first extra item: Agg(product_id='ETH-USD', window_start=datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), trade_count=...'), high_price=Decimal('102'), low_price=Decimal('100'), close_price=Decimal('102'), first_trade_id=1, last_trade_id=2)
+E         Use -v to get more diff
+
+tests/flink/test_flink_job.py:112: AssertionError
+----------------------------- Captured stderr call -----------------------------
+=========================== short test summary info ============================
+SKIPPED [1] tests/flink/test_flink_job.py:134: kills the shared taskmanager
+1 failed, 1 passed, 1 skipped in 139.71s (0:02:19)

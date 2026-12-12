@@ -1,0 +1,4 @@
+----------------------------- Captured stderr call -----------------------------
+=========================== short test summary info ============================
+FAILED tests/flink/test_flink_job.py::test_restore_after_taskmanager_kill_commits_each_fire_once
+======================== 1 failed in 198.30s (0:03:18) =========================

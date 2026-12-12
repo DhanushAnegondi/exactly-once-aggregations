@@ -27,4 +27,10 @@ test-int:
 check: lint test
 
 job:
-	$(DC) exec -T jobmanager flink run --detached --python /opt/streamagg/src/streamagg/flink_job.py --pyFiles /opt/streamagg/src
+	@if [ -z "$(CHECKPOINT)" ] && $(DC) exec -T jobmanager sh -c 'ls -d /flink/checkpoints/*/chk-* >/dev/null 2>&1'; then \
+		echo "a retained checkpoint exists: make job CHECKPOINT=<path to chk-N>"; exit 1; fi
+	$(DC) exec -T -e KAFKA_BOOTSTRAP=kafka:19092 \
+		$(if $(CHECKPOINT_INTERVAL_MS),-e CHECKPOINT_INTERVAL_MS=$(CHECKPOINT_INTERVAL_MS)) \
+		$(if $(SINK_TXN_TIMEOUT_MS),-e SINK_TXN_TIMEOUT_MS=$(SINK_TXN_TIMEOUT_MS)) \
+		jobmanager flink run --detached $(if $(CHECKPOINT),-s $(CHECKPOINT)) \
+		--python /opt/streamagg/src/streamagg/flink_job.py --pyFiles /opt/streamagg/src
