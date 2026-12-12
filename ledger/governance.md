@@ -20,3 +20,9 @@
 | 2026-12-12 | M3.1 | serve T10 exit code and design --cutoff wording fixed by lead, not the M1 owner | small gate findings; lead fixes small findings itself |
 | 2026-12-12 | M4.2 | README parts 1 and 2 on Opus, not Sonnet | the user criticised the previous project's README; quality over cost |
 | 2026-12-12 | M3.1 | no third data-reviewer re-gate after the final drill runs (T2, T3, T5 variants) | I-010: the final governor gate (Fable) audits them with everything else |
+
+## Trace gap 18:09 to 22:05 UTC (recovered)
+At 18:09 the workspace `.claude` symlink (`/home/user/Downloads/Vertical/.claude`) was repointed to
+`llm-safe-semantic-layer/.claude` outside this project, so the trace hook wrote this session's rows (session `ca2d47e3`)
+to that project's `ledger/trace.jsonl`. The lead copied those 301 rows back here, each tagged `recovered_from`. The
+symlink was left as found. Tracer flag "trace stops at 18:09" (agent-runs.md, M3.1 drills to M4.2) is resolved by this.
