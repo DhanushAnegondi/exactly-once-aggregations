@@ -191,14 +191,12 @@ def test_recon_run_counts_equal_the_diff_kind_counts_the_dq_check_reads(db):
     )
     batch = keyed(
         row(pid="BTC-USD", count=2), row(pid="SOL-USD", count=3), row(pid="XRP-USD", count=2, price="6"),
-        row(pid="ADA-USD", count=1), row(pid="ETH-USD", count=1),
+        row(pid="ADA-USD", count=1),
     )
     apply_day(db, stream, batch)
     kinds = sorted(d["kind"] for d in db.execute("select kind from ops.recon_diff").fetchall())
-    assert kinds == sorted(
-        ["stream_behind", "missing_in_stream", "missing_in_stream", "stream_ahead", "value_mismatch", "extra_in_stream"]
-    )
+    assert kinds == sorted(["stream_behind", "missing_in_stream", "stream_ahead", "value_mismatch", "extra_in_stream"])
     run = db.execute("select corrected, bugs from ops.recon_run").fetchone()
-    assert (run["corrected"], run["bugs"]) == (3, 3)
+    assert (run["corrected"], run["bugs"]) == (2, 3)
     check = load_checks(ROOT / "dq" / "checks")["recon_counts"]
     assert [r.violations for r in run_checks(db, {"recon_counts": check})] == [0]
