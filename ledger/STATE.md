@@ -31,3 +31,10 @@
   to fact-checker on Opus (critical: it is the independent correctness proof).
 - M2.1 harness merged (9f3a47b), review SHIP WITH FIXES (ledger/reviews/M2.1-review.md); fix round + re-check running
   (wf_3ba4b9f8-d9c). M4.1 figures merged (e9c299a); D-008, D-009 recorded.
+- 2026-12-12 10:56 UTC M3.2 Neon run failed on quota after writing scripts/rest_oracle.py (no streamagg imports) and one
+  run 10:25-10:30 (27 rows, 0 diffs). Moved to fact-checker on Opus (audit + finish + hand-check + negative control
+  09:00-10:20 which must show diffs) then data-reviewer on Opus to refute (wf_1b46dc6d-8dc).
+- 2026-12-12 11:15 UTC M3.2 CLOSED: independent REST oracle (Neon wrote it, Opus fact-check + refute, lead fixed 4
+  defects test-first). 10:34-10:55: 121/121 rows equal, 0 gaps, all 13,173 trades src=ws (no shared data path).
+  Negative control 09:00-10:20 exit 1 (372 only in REST: the outage trades in trades_late, corrected in M3.1).
+  docs/evidence/M3.2/report.md. M4.1 CLOSED after re-check fixes (e3bca50).
