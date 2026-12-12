@@ -1,0 +1,12 @@
+command: uv run python scripts/drill.py savepoint_redeploy data/capture/live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz (after docker compose restart taskmanager), 19:06-19:24 UTC
+PASS savepoint_redeploy: duplicates=0 short=0 missing=0 mismatched=0 extra=0 serve_version_conflict=0
+exit=0
+Flink REST /jobs/47cccf5c032be6e5083af825f5e45435/checkpoints after the run: restored is_savepoint=True external_path=file:/flink/savepoints/savepoint-4e70d5-8bd32103a345, completed 35, failed 1
+agg_1m read_committed (uv run python docs/evidence/M3.1/drills/agg_fires.py):
+BTC-USD fires=14 windows=14 refires=0 count_drops=0
+DOGE-USD fires=11 windows=11 refires=0 count_drops=0
+ETH-USD fires=14 windows=14 refires=0 count_drops=0
+LTC-USD fires=14 windows=14 refires=0 count_drops=0
+SOL-USD fires=14 windows=14 refires=0 count_drops=0
+XRP-USD fires=14 windows=14 refires=0 count_drops=0
+exit=0
