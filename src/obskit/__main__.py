@@ -1,5 +1,6 @@
 import argparse
 import logging
+import math
 import os
 import signal
 import threading
@@ -23,6 +24,21 @@ PROBE_TIMEOUT_S = 2.0
 LATE_DRAIN_TIMEOUT_S = 0.5
 LATE_WINDOW_S = 600.0
 HTTP_TIMEOUT_S = 5.0
+RECORDED = ("ingest_gap", "ingest_heartbeat_age_s", "serve_version_conflict", "dq_violations")
+# name -> (seconds after which the latest row is stale, value that stands in; None skips it)
+STALE_AFTER: dict[str, tuple[float, float | None]] = {
+    "ingest_gap": (30.0, None),
+    "ingest_heartbeat_age_s": (30.0, math.inf),
+    "serve_version_conflict": (600.0, 0.0),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Recorded:
+    name: str
+    labels: Mapping[str, str]
+    observed_at: datetime
+    value: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +53,7 @@ class Watch:
     next_offset: Callable[[], int]
     window_ends: Callable[[], Mapping[str, datetime]]
     late_counts: RollingCount
+    recorded: Callable[[], list[Recorded]]
 
 
 def tick(watch: Watch) -> None:
@@ -48,7 +65,19 @@ def tick(watch: Watch) -> None:
         watch.obs.observe(
             "freshness_s", freshness_s(now, ends.get(product)), {"product_id": product}
         )
+    _recorded(watch, now)
     watch.obs.prune()
+
+
+def _recorded(watch: Watch, now: datetime) -> None:
+    for r in watch.recorded():
+        value = r.value
+        if r.name in STALE_AFTER and (now - r.observed_at).total_seconds() > STALE_AFTER[r.name][0]:
+            stand_in = STALE_AFTER[r.name][1]
+            if stand_in is None:
+                continue
+            value = stand_in
+        watch.obs.alert(r.name, value, r.labels)
 
 
 def _flink(watch: Watch, now: datetime) -> None:
@@ -110,6 +139,15 @@ def _window_ends(conn: psycopg.Connection) -> dict[str, datetime]:
     return {product: end for product, end in rows}
 
 
+def _recorded_rows(conn: psycopg.Connection) -> list[Recorded]:
+    rows = conn.execute(
+        "select distinct on (name, labels) name, labels, observed_at, value from ops.metric"
+        " where name = any(%s) order by name, labels, observed_at desc",
+        (list(RECORDED),),
+    ).fetchall()
+    return [Recorded(*row) for row in rows]
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 
@@ -151,6 +189,7 @@ def main() -> None:
             products=products,
             next_offset=lambda: _next_offset(conn),
             window_ends=lambda: _window_ends(conn),
+            recorded=lambda: _recorded_rows(conn),
             late_counts=RollingCount(LATE_WINDOW_S),
         )
         stop = threading.Event()
