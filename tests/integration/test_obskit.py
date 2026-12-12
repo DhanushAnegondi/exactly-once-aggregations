@@ -1,4 +1,5 @@
 import secrets
+import time
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 
@@ -117,7 +118,10 @@ def test_probes_against_real_kafka_transactions(
         assert kafka.serve_lag_s(probe, topic, 2, thirty_s_later, timeout_s=2.0) == 0.0
         assert kafka.stuck_records(log_end, probe, topic) == 1
         producer.commit_transaction()
-        assert kafka.stuck_records(log_end, probe, topic) == 0
+        deadline = time.monotonic() + 10
+        while (stuck := kafka.stuck_records(log_end, probe, topic)) > 0 and time.monotonic() < deadline:
+            time.sleep(0.2)
+        assert stuck == 0
     finally:
         probe.close()
         log_end.close()

@@ -50,7 +50,8 @@ def _end_offset(consumer: Any, topic: str) -> int:
 
 
 def stuck_records(log_end: Any, stable: Any, topic: str) -> int:
-    return _end_offset(log_end, topic) - _end_offset(stable, topic)
+    stable_end = _end_offset(stable, topic)
+    return _end_offset(log_end, topic) - stable_end
 
 
 def count_new(consumer: Any, timeout_s: float) -> int:
