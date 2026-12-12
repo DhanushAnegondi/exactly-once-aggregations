@@ -359,6 +359,8 @@ def cmd_latency(args: argparse.Namespace) -> int:
             print(json.dumps(line))
             with args.out.open("a") as f:
                 f.write(json.dumps(line) + "\n")
+            if not n:
+                return 1
     return 0
 
 

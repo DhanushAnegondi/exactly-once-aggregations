@@ -613,3 +613,31 @@ def test_parse_epochs_keeps_a_row_whose_last_column_is_empty_as_kafka_4_prints_i
         "1            \tstreamagg-agg1m-0-178\t15056     \t0            \tEmpty           \t900000              \tNone                         \tNone                 \t               \t"
     )
     assert drill.parse_epochs(real) == {"streamagg-agg1m-0-178": 0}
+
+
+@pytest.fixture
+def latency_cli(monkeypatch, tmp_path, drained):
+    monkeypatch.setattr(chaos, "reset", lambda run, client, interval_ms: None)
+    client = flink()
+    monkeypatch.setattr(chaos.httpx, "Client", lambda **kwargs: client)
+    monkeypatch.setattr(chaos, "start_replay", lambda file, holds: FakeReplay())
+    monkeypatch.setattr(chaos, "read_shift", lambda run: 0.0)
+    out = tmp_path / "latency.jsonl"
+
+    def launch(latency_csv):
+        monkeypatch.setattr(chaos, "sh", FakeRun({"first_seen_at": latency_csv}))
+        return chaos.cmd_latency(argparse.Namespace(file=tmp_path / "cap.jsonl.gz", intervals=[5000, 10000], out=out)), out.read_text().splitlines()
+
+    return launch
+
+
+def test_latency_command_fails_and_stops_when_an_interval_serves_no_windows_as_a_metaspace_dead_taskmanager_left_it(latency_cli):
+    code, lines = latency_cli("")
+    assert code == 1
+    assert [json.loads(line)["windows"] for line in lines] == [0]
+
+
+def test_latency_command_passes_every_interval_that_serves_windows(latency_cli):
+    code, lines = latency_cli("1797070075,1797070000\n")
+    assert code == 0
+    assert [json.loads(line)["p99_s"] for line in lines] == [15.0, 15.0]
