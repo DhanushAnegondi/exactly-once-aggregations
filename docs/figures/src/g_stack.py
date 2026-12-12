@@ -65,7 +65,7 @@ f.lab(MX + 76, 208, "Exchange feed", "start")
 f.box(MX, 370, MW, 100, "#fff", 3)
 f.logo("python", MX + 14, 384, 34)
 f.text(MX + 60, 412, "ingest", 28, 700, "#000", "start")
-f.text(MX + 60, 450, "1 txn / 250 ms", 18, 700, "#333", "start", True)
+f.text(MX + 60, 450, "1 txn per 250 ms flush", 18, 700, "#333", "start", True)
 f.core(MX, 550, MW, 120, "Kafka", "kafka", ["trades"])
 f.tabs(MX, 670, MW, ["6 partitions"])
 f.core(MX, 790, MW, 120, "Flink job", "flink", ["PyFlink 2.3.1"])
@@ -117,7 +117,7 @@ f.arrow([(270, 1935), (330, 1935)])
 f.box(330, 1850, 1106, 230, MINT, 3)
 f.text(350, 1886, "job test, ubuntu-latest", 20, 700, "#000", "start")
 x = 350
-steps = [("uv sync --locked", 210), ("ruff check", 150), ("pytest unit", 160), ("pytest integration", 230)]
+steps = [("uv sync --locked", 210), ("ruff check, format", 230), ("pytest unit", 160), ("pytest integration", 230)]
 for i, (s, w) in enumerate(steps):
     f.box(x, 1906, w, 56, "#fff", 2)
     f.text(x + w / 2, 1941, s, 18, 700, "#000", "middle", True)

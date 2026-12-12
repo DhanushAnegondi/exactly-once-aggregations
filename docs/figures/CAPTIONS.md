@@ -5,7 +5,7 @@ Every label below traces to the cited line; design.md section numbers are for th
 
 ## stack.html / stack.png: as-built stack
 - Coinbase websocket and REST: `src/streamagg/ingest.py:439` (wss://ws-feed.exchange.coinbase.com), `:441` (api.exchange.coinbase.com).
-- ingest, one transaction per 250 ms: `ingest.py:42` (BATCH_S), `:196-213` (commit), `:286` (init_transactions); service `docker-compose.yml:160-163`.
+- ingest, one transaction per 250 ms flush (split at 50,000 records): `ingest.py:42` (BATCH_S), `:196-213` (commit), `:286` (init_transactions); service `docker-compose.yml:160-163`.
 - Kafka `trades` 6 partitions, `trades_late` and `agg_1m` 1 partition each: `docker-compose.yml:84`; product to partition table `src/streamagg/trade.py:9-16`; image `docker-compose.yml:47-48`.
 - Flink job, PyFlink 2.3.1, RocksDB, checkpoint 30 s: `docker-compose.yml:4,17`; `src/streamagg/flink_job.py:68`; sinks EXACTLY_ONCE (2PC) `flink_job.py:46-60,95-106`.
 - Checkpoint volume `flink-state`: `docker-compose.yml:7,19-20,194-197`.
@@ -16,7 +16,7 @@ Every label below traces to the cited line; design.md section numbers are for th
 - Spark gate reads the Flink watermark over REST (arrow "REST watermark"): `src/streamagg/spark_oracle.py:91-113,311`.
 - Layout: the chain Coinbase, ingest, Kafka, Flink, Kafka, serve, Postgres runs top to bottom; tabs under a core box are the partitions, state backend and checkpoint interval (`docker-compose.yml:4,17,84`, `flink_job.py:68`); `agg_1h` and `agg_1d` are views, shown as "(view)" (`sql/001_init.sql:76,91`).
 - dqkit run over `dq/checks/*.sql`, writes `dq_violations` to ops.metric: `src/dqkit/runner.py:40-48`, `src/dqkit/__main__.py:25-28`.
-- CI: `.github/workflows/ci.yml:17` (ubuntu-latest), `:23-37` (postgres:17.12, apache/kafka:4.4.0 services), `:69-72` (uv sync, ruff, pytest unit, pytest integration).
+- CI: `.github/workflows/ci.yml:17` (ubuntu-latest), `:23-37` (postgres:17.12, apache/kafka:4.4.0 services), `:69-73` (uv sync, ruff check, ruff format --check, pytest unit, pytest integration).
 
 ## fig-1-hops: exactly once, hop by hop
 - Hop 1 invariant ("no gap, no repeat") and skip/fill rule: `ingest.py:132,134`; commit unit `ingest.py:42,200-209`; `docs/design.md` section 4 hop 1.

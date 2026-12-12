@@ -35,7 +35,7 @@ for x, a, b in ((490, "W", "window end"), (1010, "W + 10 min", "allowed_lateness
 f.lab(1396, 572, "watermark", "end")
 f.box(60, 670, 640, 150, "#fff", 3)
 f.text(90, 714, "watermark", 28, 700, "#000", "start")
-f.text(90, 752, "newest event time minus 2 s", 22, 400, "#000", "start")
+f.text(90, 752, "per partition: max event time - 2 s; min of active", 22, 400, "#000", "start")
 f.text(90, 790, "for_bounded_out_of_orderness(2 s)", 18, 700, "#000", "start", True)
 f.box(756, 670, 640, 150, "#fff", 3)
 f.text(786, 714, "idleness", 28, 700, "#000", "start")

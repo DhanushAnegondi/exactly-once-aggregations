@@ -14,7 +14,7 @@ rows = [
         ("core", "Kafka", "trades", "kafka"),
         "ingest",
         ["no gap, no repeat", "in each product's trade_ids"],
-        "one 250 ms Kafka txn",
+        "one Kafka txn per 250 ms flush",
     ),
     (
         ("core", "Kafka", "trades", "kafka"),
