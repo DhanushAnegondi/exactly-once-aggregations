@@ -9,14 +9,15 @@ Measured on real trades on 2026-12-12, on one laptop:
   left 0 duplicate and 0 missing windows of 228; Spark agreed, 228 = 228 ([chaos](docs/evidence/M3.1/chaos/README.md)).
 - **Live correction:** a 2-hour ingest gap pushed 63,045 trades past the 10-minute lateness bound. Spark restated 545
   windows; then stream equalled batch, 878 = 878 windows, 0 diffs ([live run](docs/evidence/M3.1/live/README.md)).
-- **REST oracle:** an independent Coinbase REST comparator matched 931/931 minute rows, including rows filled by REST
-  backfill ([live run](docs/evidence/M3.1/live/README.md)), and 121/121 on websocket-only input, 10:34-10:55
+- **REST oracle:** an independent Coinbase REST comparator matched 931/931 minute rows after the Spark correction (before
+  it, the same oracle exited 1), including rows filled by REST backfill ([live run](docs/evidence/M3.1/live/README.md)), and 121/121 on websocket-only input, 10:34-10:55
   ([M3.2 report](docs/evidence/M3.2/report.md)).
 - **Freshness:** p99 41.5 s from window end to row in Postgres, against a 45 s target (live, 30 s checkpoints)
   ([live run](docs/evidence/M3.1/live/README.md)).
 - **Drills T1-T5:** each ended PASS, T2 and T3 under criteria changed after void or failed runs. The final governor gate
-  confirmed each PASS and ruled ACCEPT-WITH-LIMITS ([drills](docs/evidence/M3.1/drills/README.md),
-  [governance.md](ledger/governance.md), Final gate).
+  confirmed each PASS; its verdict was SEND-BACK (narrow), then ACCEPT-WITH-LIMITS after the lead's fixes, not rerun.
+  T2's epoch check read ids that were not the running job's producers; R4, R7, R8 and R9 stay open
+  ([drills](docs/evidence/M3.1/drills/README.md), [governance.md](ledger/governance.md), Final gate, [Limits](#limits)).
 
 Run it with `make up`, `make job` and `docker compose --profile app up -d ingest serve watch` ([Run it](#run-it)).
 
@@ -40,7 +41,7 @@ Read these before the numbers.
 - **The live day missed "under 0.1% daily difference before correction".** The outage left 545 of the 878 windows in
   scope short or missing until the correction: 62.1% (computed), all correction kinds, 0 bug kinds. No outage-free live
   day was measured ([live run](docs/evidence/M3.1/live/README.md), section 2).
-- **The 30 s point on the latency curve is one draw; the live margin is about 3.5 s, not 14 s.** Windows end every 60 s,
+- **The 30 s point on the latency curve is one draw; the live margin is 45 - 41.5 = 3.5 s, not 45 - 30.8 = 14.2 s.** Windows end every 60 s,
   a whole multiple of the checkpoint interval, so every window met the next checkpoint at the same phase (inferred): one
   sample, not the 0-to-interval range the design formula covers ([gate review](ledger/reviews/M3.1-gate.md), L1). The
   60 s interval fails the target, as the design predicted, so 30 s stays the default.
@@ -52,8 +53,8 @@ Read these before the numbers.
 - **The live correction used `--cutoff`, which skips the Spark job's own watermark gate.** The operator read the Flink
   watermark by hand and saved it ([cutoff.txt](docs/evidence/M3.1/live/cutoff.txt)): a valid read, but the gate was
   operator discipline ([gate review](ledger/reviews/M3.1-gate.md), L3).
-- **CI covers code, not the live stack.** It runs no Flink job, Spark job, chaos or drill, and the commits after the
-  last reported green run were tested locally only ([Tests and checks](#tests-and-checks)).
+- **CI covers code, not the live stack.** It runs no Flink job, Spark job, chaos or drill; those ran locally and are
+  recorded as evidence ([Tests and checks](#tests-and-checks)).
 - **Everything ran on one machine.** Local Docker, one TaskManager, one Kafka broker, keyless public Coinbase
   endpoints, no cloud. Timings are laptop timings.
 
@@ -99,8 +100,8 @@ dqkit exit=0
 ```
 
 Also in the transcript: the newest minute, 21:30 UTC, has 6 rows (BTC-USD 1,311 trades; its hour in `serve.agg_1h`,
-5,477). RUNNING was reported once the completed checkpoint count rose from 20 to 21, with one new job exception, against
-a 2 min target. The REST range includes 21:31 and all 60 product-minute rows matched; the capture does not identify the
+5,477). RUNNING was reported at 52.5 s, once the completed checkpoint count rose from 20 to 21, with one new job exception,
+against a 2 min target. The REST range includes 21:31 and all 60 product-minute rows matched; the capture does not identify the
 restore checkpoint or the replay of any single minute. dq ran 7 checks, 0 rows each. `stuck_records` is an offset gap.
 
 [whiteboard.html](docs/demo/whiteboard.html) walks through the captured evidence in 11 steps, each naming its evidence
@@ -231,7 +232,7 @@ Environment: local Docker, `apache/kafka:4.4.0` (one KRaft node), Flink 2.3.1 wi
 | dq checks return no rows | Before the correction: exit 1, `trade_id_gap` 5 rows, one per short product at the first window after the hole. After: exit 0, 7 checks, 0 rows | pass after correction | [dq-before.txt](docs/evidence/M3.1/live/dq-before.txt), [dq-after.txt](docs/evidence/M3.1/live/dq-after.txt) |
 | Checkpoints keep up | Live job: 94 completed, 1 failed (at submit), duration p50 70 ms, p99 4,261 ms; `/exceptions` 0 entries | pass | [live run](docs/evidence/M3.1/live/README.md), section 1 |
 | Drills for the spec's failure table | T1 to T5 each end with a PASS verdict line; qualifiers in [Failure coverage](#failure-coverage-and-results) | pass, confirmed by the final governor gate; open findings in [Limits](#limits) | [drills](docs/evidence/M3.1/drills/README.md) |
-| CI on GitHub | Green at M2.2 (runs 48956411504 and 48956617768: 95 unit, 57 integration) and, as the lead reports, run 49019072452 on `6cc05eb` | met; later commits in [Tests and checks](#tests-and-checks) | [M2.2 review](ledger/reviews/M2.2-review.md) |
+| CI on GitHub | Green at M2.2 (runs 48956411504 and 48956617768: 95 unit, 57 integration) and run [49036542938](https://github.com/DhanushAnegondi/exactly-once-aggregations/actions/runs/49036542938) on `1652f7c`, covering all code | met |  [M2.2 review](ledger/reviews/M2.2-review.md) |
 
 The definition of done in [PLAN.md](PLAN.md): items 2 to 9 are met as the rows above show, the item 4 drills with the
 qualifiers in [Caveats](#caveats). Trades live only in Kafka and the gzip captures under `data/`, never in a database;
@@ -323,7 +324,7 @@ estimate, not a measurement.
 | 30 s checkpoint interval | Predicted p99 about 14 + 0.99 x interval; measured values in [Spec targets](#spec-targets-and-measured-results) | [design.md](docs/design.md), section 5 |
 | Sink `transaction.timeout.ms=900000`, the broker's maximum | 3.75x the bound the Flink docs ask for (checkpoint timeout 2 min + max restart 2 min) | [design.md](docs/design.md), section 4 |
 | `agg_1m` and `trades_late` on 1 partition | About 6 rows a minute; one partition keeps serve's offset logic trivial. Reverse at more than 1k rows/s | [D-006](ledger/decisions.md) |
-| Hourly and daily figures are views | They cannot drift from the 1-minute table, at most 6 x 1,440 = 8,640 rows a day (inferred) | [design.md](docs/design.md), sections 1-2 |
+| Hourly and daily figures are views | They cannot drift from the 1-minute table; `serve.agg_1m` itself holds at most 6 x 1,440 = 8,640 rows a day (inferred) | [design.md](docs/design.md), sections 1-2 |
 | Exact money | Decimal strings in JSON, `Decimal` in Flink, `numeric` in Postgres, `DecimalType(18,8)` in Spark; `scale_overflow` guards the scales | [design.md](docs/design.md), section 6 |
 | `retention.ms=-1` on the three provisioned topics | Records carry event-time timestamps, so a replayed capture would expire on landing under a time limit. About 0.22 GB a day at 12.8 trades/s (inferred) | [design.md](docs/design.md), section 2 |
 | A third process, `watch`, runs obskit | Observability keeps running when serve is down | [D-005](ledger/decisions.md) |
@@ -468,8 +469,8 @@ The [Caveats](#caveats) apply too. Open findings from the [re-gate](ledger/revie
 - **The T2 harness's `replay.wait()` is not asserted by a test (R7).** The branch did not fire in the runs.
 - **"Equal count means the same set" holds within one restored state lineage (R8).** A restore that drops window state
   restarts a window at count 1 over a different set; an equal count with other values is then rejected as
-  `serve_version_conflict` ([design.md](docs/design.md), section 6). T5 had 0 re-fires, so `count_drops` was never seen
-  failing; "no window restarts at count 1" rests on the oracle's 0 short and 0 mismatched.
+  `serve_version_conflict` ([design.md](docs/design.md), section 6). The T5 drill had 0 re-fires ([t5-drill-verdict.txt](docs/evidence/M3.1/drills/t5-drill-verdict.txt)) and the final
+  variants verdict reports no re-fire count, so `count_drops` was never seen failing; "no window restarts at count 1" rests on the oracle's 0 short and 0 mismatched.
 - **T4 is untested across a day boundary (R9).** Captures start 2026-12-12 08:23 UTC and none spans 00:00 UTC.
 - **An expired pre-committed transaction can lose output until the Spark correction** ([design.md](docs/design.md),
   crash table). No drill holds a pre-committed transaction past its timeout; the broker's abort is shown only by
@@ -520,11 +521,9 @@ Flink's UI is at `http://127.0.0.1:8081`, Kafka at `127.0.0.1:9092`, Postgres at
 
 CI ([ci.yml](.github/workflows/ci.yml)) runs `uv sync --locked`, `ruff check`, `ruff format --check` (added in
 `22d63d8`), the unit tests and the integration tests against `postgres:17.12` and `apache/kafka:4.4.0` services, with
-actions pinned to commit SHAs. The latest green run the lead reports is
-[49019072452](https://github.com/DhanushAnegondi/exactly-once-aggregations/actions/runs/49019072452/job/150776086701)
-on `6cc05eb`; its log is not saved here. The later code commits `b4650c8`, `f3ce47a` and `41d7f8d` (harness and its
-tests; evidence commits `205634d`, `d730d50` between) were tested locally only, as the lead reports, and no CI result
-is recorded for `22d63d8`. The gate was seen failing for real: run 48956095339 on an unquoted int64 in the workflow
+actions pinned to commit SHAs. CI run [49036542938](https://github.com/DhanushAnegondi/exactly-once-aggregations/actions/runs/49036542938) on `1652f7c` is green and covers every code commit, including the
+format step. The fact-check reports that the earlier run
+[49019072452](https://github.com/DhanushAnegondi/exactly-once-aggregations/actions/runs/49019072452/job/150776086701) on `6cc05eb` ran 168 unit and 64 integration tests. The gate was seen failing for real: run 48956095339 on an unquoted int64 in the workflow
 YAML ([L-006](ledger/lessons.md)) and run 48956171761 on an integration failure ([M2.2 review](ledger/reviews/M2.2-review.md)).
 
 ## How it was built
@@ -543,9 +542,10 @@ data-reviewer standing in for Neon, filed at the final gate. M3.2: the fact-chec
 while passing the oracle logic; the refute review ruled HOLDS WITH FIXES. The M3.1 gate (Fable) was BLOCK on the drills
 and the T10 exit code, and its re-gate stayed BLOCK on T2 and T3; the final T2, T3 and T5 variants runs came after it,
 under the lead's rulings D-010 and D-011. The final governor gate read those runs, confirmed each PASS, sent back three
-record gaps and the T2 epoch wording, all fixed, and ruled **ACCEPT-WITH-LIMITS** ([governance.md](ledger/governance.md),
-Final gate). The M4.2 README fact-check (Sol) returned FAIL with 11 findings, all applied and not re-checked
-([M4.2-factcheck-sol.md](ledger/reviews/M4.2-factcheck-sol.md)).
+record gaps and the T2 epoch wording, returned SEND-BACK (narrow); after those fixes, all applied, the verdict is **ACCEPT-WITH-LIMITS**, not rerun ([governance.md](ledger/governance.md),
+Final gate). The M4.2 README fact-check (Sol) returned FAIL with 11 findings, all applied
+([M4.2-factcheck-sol.md](ledger/reviews/M4.2-factcheck-sol.md)). The length rewrite was re-checked against the
+evidence (Sonnet fact-checker, FAIL on 4 lost qualifiers, all fixed) ([M4.3-readme-recheck.md](ledger/reviews/M4.3-readme-recheck.md)).
 
 Model fallbacks and deviations ([STATE.md](ledger/STATE.md), [governance.md](ledger/governance.md)): Sol hit its usage
 limit at M0.3, so that review ran as data-reviewer on Opus beside Neon. Neon ran out of quota at about 10:50 UTC; the

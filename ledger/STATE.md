@@ -58,3 +58,6 @@
   Final governor gate (Fable): narrow SEND-BACK (M1.2 unreviewed, T2 epoch wording, records), all fixed (6ab4324);
   verdict ACCEPT-WITH-LIMITS. Open for the user: Coinbase market-data terms vs the public repo (unverified, 403).
   Open findings R4, R7, R8, R9, T4 day boundary, T11/T13 not run, ops.metric growth (M1.2 note 1).
+- 2026-12-12 ~23:55 UTC Final polish: ruff format at 120 cols + CI format check (22d63d8); figure labels fixed and
+  re-rendered (562b6be); README clarity pass 740 -> 601 lines, 0 numbers dropped (1652f7c); Sonnet re-check FAIL on 4
+  lost qualifiers, all fixed. CI green on 1652f7c (run 49036542938).
