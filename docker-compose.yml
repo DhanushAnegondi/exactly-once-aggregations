@@ -81,7 +81,7 @@ services:
       - bash
       - -ec
       - |
-        for spec in trades:6:-1 trades_late:1:604800000 agg_1m:1:604800000; do
+        for spec in trades:6:-1 trades_late:1:-1 agg_1m:1:-1; do
           IFS=: read -r topic parts retention <<< "$$spec"
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic $$topic --partitions $$parts --replication-factor 1 --config cleanup.policy=delete
           /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:19092 --alter --entity-type topics --entity-name $$topic --add-config retention.ms=$$retention

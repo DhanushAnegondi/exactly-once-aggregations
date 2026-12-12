@@ -295,13 +295,23 @@ def heartbeat_ages(
     return {p: now - seen.get(p, started) for p in products}
 
 
-def _reporter(conn: psycopg.Connection) -> Report:
-    obs = Obs(PgStore(conn), lambda: datetime.now(UTC))
+def _reporter(dsn: str) -> Report:
+    obs: Obs | None = None
 
     def report(name: str, value: float, labels: Mapping[str, str]) -> None:
+        nonlocal obs
         try:
+            if obs is None:
+                conn = psycopg.connect(
+                    dsn,
+                    autocommit=True,
+                    connect_timeout=2,
+                    options="-c statement_timeout=1000",
+                )
+                obs = Obs(PgStore(conn), lambda: datetime.now(UTC))
             obs.metric(name, value, labels)
         except psycopg.Error as e:
+            obs = None
             log.warning("metric_failed name=%s error=%s", name, type(e).__name__)
 
     return report
@@ -437,10 +447,9 @@ def main(argv: list[str] | None = None) -> None:
     )
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     if args.mode == "live":
-        with psycopg.connect(
-            os.environ.get("PG_DSN", "postgresql://streamagg@localhost:5432/streamagg"),
-            autocommit=True,
-        ) as conn:
-            live(replace(feed, report=_reporter(conn)))
+        dsn = os.environ.get(
+            "PG_DSN", "postgresql://streamagg@localhost:5432/streamagg"
+        )
+        live(replace(feed, report=_reporter(dsn)))
     else:
         replay(feed, args.file, dict(args.hold))

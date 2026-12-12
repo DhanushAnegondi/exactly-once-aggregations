@@ -15,8 +15,8 @@ Transaction version stays 2 (the 4.4 default) unless the M1.4 spike pins `transa
 | Topic | Partitions | Key (UTF-8) | Value | Writer | Reader | Retention | Writer mode |
 |---|---|---|---|---|---|---|---|
 | `trades` | 6, set explicitly by the table below | `product_id` | trade JSON | ingest | Flink, Spark oracle, obskit | `retention.ms=-1` (the archive the oracle recomputes from) | transactional, `transactional.id=streamagg-ingest` |
-| `trades_late` | 1 | none (M1.4 ruling: PyFlink's key schema serializes the whole element; 1 partition) | trade JSON | Flink side output | obskit, correction (dirty days) | 7 d | Flink 2PC, prefix `streamagg-late` |
-| `agg_1m` | 1 | none (same ruling; serve keys by payload) | agg JSON | Flink window | serve | 7 d | Flink 2PC, prefix `streamagg-agg1m` |
+| `trades_late` | 1 | none (M1.4 ruling: PyFlink's key schema serializes the whole element; 1 partition) | trade JSON | Flink side output | obskit, correction (dirty days) | `-1` (event-time timestamps: a replayed old capture must not expire on landing) | Flink 2PC, prefix `streamagg-late` |
+| `agg_1m` | 1 | none (same ruling; serve keys by payload) | agg JSON | Flink window | serve | `-1` (same reason) | Flink 2PC, prefix `streamagg-agg1m` |
 
 `trades` partitions, frozen (ingest passes the partition; the default hash partitioner is never used):
 

@@ -130,7 +130,7 @@ def test_probes_against_real_kafka_transactions(
 
 
 def test_watch_turns_ingest_gap_serve_conflict_and_dq_violation_into_ops_alert_rows(
-    conn: psycopg.Connection,
+    conn: psycopg.Connection, pg_dsn: str
 ) -> None:
     ingest.handle(
         {"type": "heartbeat", "product_id": "BTC-USD", "last_trade_id": 105},
@@ -138,7 +138,7 @@ def test_watch_turns_ingest_gap_serve_conflict_and_dq_violation_into_ops_alert_r
         [],
         lambda *_: [],
         datetime.now(UTC),
-        report=ingest._reporter(conn),
+        report=ingest._reporter(pg_dsn),
     )
     conn.execute(serve.CONFLICT_METRIC, (2.0,))
     record(conn, [Result("agg_gap", 1, [])], datetime.now(UTC))

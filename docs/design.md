@@ -248,6 +248,8 @@ and `trades` is empty, since replay reuses the live transactional id and the ski
 | version conflict | `serve_version_conflict` count written by serve (section 6) | page > 0 |
 | dq | `dqkit run` over `dq/checks/*.sql`: replay-safe checks only, no wall clock | page on any row |
 
+Webhook delivery is at most once: a crash between the `ops.alert` insert and the webhook call loses that page; `ops.alert` stays the record (M1.6 ruling).
+
 ## 12. Cut from the spec
 
 | Cut | Why |
