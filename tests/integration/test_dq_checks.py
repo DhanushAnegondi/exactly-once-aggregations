@@ -8,7 +8,7 @@ import pytest
 from psycopg.types.json import Jsonb
 
 from dqkit.__main__ import main
-from dqkit.runner import load_checks, run_checks
+from dqkit.runner import Result, load_checks, record, run_checks
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKS = load_checks(ROOT / "dq" / "checks")
@@ -149,3 +149,14 @@ def test_main_exits_2_when_a_check_cannot_run(pg_dsn, tmp_path, monkeypatch, cap
     monkeypatch.setenv("DQ_CHECKS_DIR", str(tmp_path))
     assert main(["run"]) == 2
     assert "no_such_table" in capsys.readouterr().err
+
+
+def test_main_exits_2_when_the_checks_directory_holds_no_checks(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("DQ_CHECKS_DIR", str(tmp_path))
+    assert main(["run"]) == 2
+    assert "no .sql checks" in capsys.readouterr().err
+
+
+def test_record_skips_quietly_when_ops_metric_does_not_exist(conn):
+    conn.execute("drop table ops.metric")
+    record(conn, [Result("c", 1, [{}])], T0)

@@ -15,7 +15,11 @@ def main(argv: list[str] | None = None) -> int:
     if args != ["run"]:
         print("usage: dqkit run", file=sys.stderr)
         return 2
-    checks = load_checks(Path(os.environ.get("DQ_CHECKS_DIR", "dq/checks")))
+    try:
+        checks = load_checks(Path(os.environ.get("DQ_CHECKS_DIR", "dq/checks")))
+    except ValueError as e:
+        print(f"dqkit: {e}", file=sys.stderr)
+        return 2
     dsn = os.environ.get("PG_DSN", DEFAULT_DSN)
     try:
         with psycopg.connect(dsn) as conn:

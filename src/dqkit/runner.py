@@ -37,15 +37,14 @@ def run_checks(conn: psycopg.Connection, checks: dict[str, str]) -> list[Result]
     return results
 
 
-def record(conn: psycopg.Connection, results: list[Result], observed_at: datetime) -> bool:
-    if conn.execute("select to_regclass('ops.metric') is not null").fetchone()[0] is False:
-        return False
+def record(conn: psycopg.Connection, results: list[Result], observed_at: datetime) -> None:
+    if not conn.execute("select to_regclass('ops.metric') is not null").fetchone()[0]:
+        return
     for r in results:
         conn.execute(
             "insert into ops.metric (name, labels, observed_at, value) values ('dq_violations', %s, %s, %s)",
             (Jsonb({"check": r.name}), observed_at, r.violations),
         )
-    return True
 
 
 def render(results: list[Result]) -> str:
