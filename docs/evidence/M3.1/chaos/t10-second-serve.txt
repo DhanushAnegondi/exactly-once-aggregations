@@ -1,0 +1,9 @@
+$ docker compose --profile app ps serve
+serve running Up 32 minutes
+$ docker compose --profile app run --rm --no-deps serve
+2026-12-12T12:15:12Z
+WARNING:streamagg.serve:another serve holds the lock; exiting
+INFO:streamagg.serve:serve ended: skipped
+exit=0
+$ serve logs after
+serve running Up 32 minutes

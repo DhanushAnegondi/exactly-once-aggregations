@@ -1,0 +1,3 @@
+agg_1m records=228 end_offset=267 last_data_offset=265 fold_windows=228 serve_rows=228
+differ=0 only_in_fold=0 only_in_serve=0 next_offset=266 offset_match=True
+exit=0

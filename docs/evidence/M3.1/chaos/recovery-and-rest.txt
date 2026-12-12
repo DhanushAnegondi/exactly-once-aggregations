@@ -1,0 +1,16 @@
+job a3cd3d3bbe17284e297125999d280540
+checkpoints {'restored': 20, 'total': 102, 'in_progress': 0, 'completed': 84, 'failed': 18}
+exception entries 16 {'ResourceManagerException': 2, 'JobMasterException': 14}
+chaos-x20-seed1 taskmanager n 7 none 0 min 31.2 median 51.3 max 56.5
+chaos-x20-seed1 kafka n 7 none 0 min 15.6 median 15.8 max 21.3
+chaos-x20-seed1 serve n 6 none 0 min 1.2 median 1.3 max 1.5
+t8-t9-tm20-serve20-seed2 taskmanager n 20 none 0 min 21.2 median 46.3 max 56.4
+t8-t9-tm20-serve20-seed2 serve n 20 none 0 min 1.2 median 1.3 max 1.6
+T6/T7 job e1ea0a34ea42d52da673a5e70b3d5d67
+checkpoints {'restored': 1, 'total': 55, 'in_progress': 0, 'completed': 52, 'failed': 3}
+exception entries 1
+  1797081430453 AsynchronousException
+state RUNNING RUNNING since 1797081435461 RESTARTING 1797081430459
+exception 2026-12-12T13:17:10.453000+00:00
+RESTARTING 2026-12-12T13:17:10.459000+00:00
+RUNNING 2026-12-12T13:17:15.461000+00:00

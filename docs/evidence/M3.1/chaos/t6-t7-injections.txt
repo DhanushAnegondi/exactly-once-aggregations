@@ -1,0 +1,22 @@
+2026-12-12T13:06:14.269Z reset
+2026-12-12T13:07:01.351Z live ingest up
+2026-12-12T13:08:31.703Z T6 kill 1 ingest SIGKILL
+2026-12-12T13:09:02.512Z T6 start 1 ingest
+2026-12-12T13:10:02.765Z T6 kill 2 ingest SIGKILL
+2026-12-12T13:10:33.593Z T6 start 2 ingest
+2026-12-12T13:11:33.912Z T6 kill 3 ingest SIGKILL
+2026-12-12T13:12:04.783Z T6 start 3 ingest
+2026-12-12T13:13:05.067Z T6 kill 4 ingest SIGKILL
+2026-12-12T13:13:35.898Z T6 start 4 ingest
+2026-12-12T13:14:36.189Z T6 kill 5 ingest SIGKILL
+2026-12-12T13:15:07.051Z T6 start 5 ingest
+2026-12-12T13:16:07.545Z T7 kill kafka
+2026-12-12T13:17:07.923Z T7 start kafka
+2026-12-12T13:21:09.257Z ingest stopped, end of injection
+ingest exited Exited (130) Less than a second ago
+jobmanager running Up 4 hours (healthy)
+kafka running Up 4 minutes (healthy)
+postgres running Up 5 hours (healthy)
+serve running Up 14 minutes
+taskmanager running Up 37 minutes (healthy)
+watch running Up 14 minutes

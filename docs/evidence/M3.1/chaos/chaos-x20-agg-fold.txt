@@ -1,0 +1,13 @@
+agg_1m records=228 end_offset=274 last_data_offset=272 fold_windows=228 serve_rows=228
+differ=0 only_in_fold=0 only_in_serve=0 next_offset=273 offset_match=True
+exit=0
+## negative controls
+$ agg_fold.py serveA.csv 272   (offset one short)
+agg_1m records=228 end_offset=274 last_data_offset=272 fold_windows=228 serve_rows=228
+differ=0 only_in_fold=0 only_in_serve=0 next_offset=272 offset_match=False
+exit=1
+$ agg_fold.py serveA-bad.csv 273   (first row trade_count +1)
+agg_1m records=228 end_offset=274 last_data_offset=272 fold_windows=228 serve_rows=228
+differ=1 only_in_fold=0 only_in_serve=0 next_offset=273 offset_match=True
+  diff ('BTC-USD', datetime.datetime(2026, 12, 12, 10, 34, tzinfo=datetime.timezone.utc))
+exit=1

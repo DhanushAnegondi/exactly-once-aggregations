@@ -1,0 +1,15 @@
+$ uv run python scripts/kafka_src_count.py 2026-12-12T00:00:00 2026-12-13T00:00:00
+partition 0: read to offset 11165 of end 11167
+partition 1: read to offset 1422 of end 1424
+partition 2: read to offset 939 of end 941
+partition 3: read to offset 1042 of end 1044
+partition 4: read to offset 29 of end 31
+partition 5: read to offset 560 of end 562
+[(('BTC-USD', 'rest'), 3999), (('BTC-USD', 'ws'), 5797), (('DOGE-USD', 'rest'), 5), (('DOGE-USD', 'ws'), 13), (('ETH-USD', 'rest'), 412), (('ETH-USD', 'ws'), 627), (('LTC-USD', 'rest'), 210), (('LTC-USD', 'ws'), 246), (('SOL-USD', 'rest'), 265), (('SOL-USD', 'ws'), 375), (('XRP-USD', 'rest'), 235), (('XRP-USD', 'ws'), 487)]
+BTC-USD n 9796 distinct 9796 min 1183590127 max 1183599922
+DOGE-USD n 18 distinct 18 min 176635232 max 176635249
+ETH-USD n 1039 distinct 1039 min 863089835 max 863090873
+LTC-USD n 456 distinct 456 min 203282503 max 203282958
+SOL-USD n 640 distinct 640 min 366315585 max 366316224
+XRP-USD n 722 distinct 722 min 262102719 max 262103440
+exit=0
