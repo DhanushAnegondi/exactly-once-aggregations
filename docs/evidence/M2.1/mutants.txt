@@ -1,0 +1,24 @@
+KILLED chaos got.trade_count > want.trade_count
+KILLED chaos got.trade_count < want.trade_count
+KILLED chaos elif got != want:
+KILLED chaos -99 * len(ordered)
+KILLED chaos TARGETS[i % len(TARGETS)]
+KILLED chaos WATERMARK_BOUND = timedelta(seconds=2)
+KILLED chaos k[1] + timedelta(minutes=1) <= until}   def compare
+KILLED chaos .replace(tzinfo=UTC)         a = Agg
+KILLED chaos window_start + 60)
+KILLED chaos "--no-deps", 
+KILLED chaos             run(kill)             run(start)
+KILLED chaos     run(compose("--profile", "app", "stop", "ingest", "serve
+KILLED chaos     run(["make", "topics"]) 
+KILLED chaos completed_checkpoint(client, jid) > before
+KILLED chaos wait(partial(recovered
+KILLED chaos update ops.consumer_offset set next_offset = 0
+KILLED drill after[k] > v
+KILLED drill {"Ongoing", "PrepareCommit", "PrepareAbort"}
+SURVIVED(exit 0) drill expect_late = hold_s > ALLOWED_LATENESS_S
+SURVIVED(exit 0) drill expired = down_ms >= timeout_ms
+KILLED drill ok = not (report.duplicates or report.mismatched or report.e
+KILLED drill report.ok and conflicts == 0
+KILLED drill if not pending:
+killed 21 survived 2

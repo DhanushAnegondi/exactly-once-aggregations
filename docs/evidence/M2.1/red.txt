@@ -1,0 +1,387 @@
+Using CPython 3.12.3 interpreter at: /usr/bin/python3
+Creating virtual environment at: .venv
+   Building streamagg @ file:///home/user/Downloads/Vertical/exactly-once-aggregations/.claude/worktrees/wf_5a8037e5-669-2
+      Built streamagg @ file:///home/user/Downloads/Vertical/exactly-once-aggregations/.claude/worktrees/wf_5a8037e5-669-2
+Installed 18 packages in 27ms
+FF.FFFFFFFFFFFFFFFFFFFFFFFF                                              [100%]
+=================================== FAILURES ===================================
+____ test_closed_until_is_the_last_minute_boundary_the_watermark_has_passed ____
+
+    def test_closed_until_is_the_last_minute_boundary_the_watermark_has_passed():
+        late = [trade("BTC-USD", 1, "1", "1", 1.5, minute=1)]
+        early = [trade("BTC-USD", 1, "1", "1", 1.5, minute=1), trade("ETH-USD", 2, "1", "1", 0.5, minute=2)]
+>       assert chaos.closed_until(late) == datetime(2026, 12, 12, 10, 1, tzinfo=UTC)
+E       AssertionError: assert None == datetime.datetime(2026, 12, 12, 10, 1, tzinfo=datetime.timezone.utc)
+E        +  where None = <function closed_until at 0x78e72a8f6ca0>([Trade(product_id='BTC-USD', trade_id=1, price=Decimal('1'), size=Decimal('1'), time=datetime.datetime(2026, 12, 12, 1...ezone.utc), received_at=datetime.datetime(2026, 12, 12, 10, 1, 1, 500000, tzinfo=datetime.timezone.utc), src='replay')])
+E        +    where <function closed_until at 0x78e72a8f6ca0> = chaos.closed_until
+E        +  and   datetime.datetime(2026, 12, 12, 10, 1, tzinfo=datetime.timezone.utc) = datetime(2026, 12, 12, 10, 1, tzinfo=datetime.timezone.utc)
+
+tests/unit/test_chaos.py:97: AssertionError
+______ test_oracle_folds_each_product_minute_and_drops_windows_still_open ______
+
+    def test_oracle_folds_each_product_minute_and_drops_windows_still_open():
+        full = chaos.oracle_from_trades(TRADES)
+>       assert full == {
+            KEY_BTC_10: agg(),
+            KEY_BTC_11: agg(
+                window_start=KEY_BTC_11[1], trade_count=1, volume=Decimal("1"), notional=Decimal("50"),
+                open_price=Decimal("50"), high_price=Decimal("50"), low_price=Decimal("50"), close_price=Decimal("50"),
+                first_trade_id=4, last_trade_id=4,
+            ),
+            KEY_ETH_10: agg(
+                product_id="ETH-USD", trade_count=1, volume=Decimal("5"), notional=Decimal("50"),
+                open_price=Decimal("10"), high_price=Decimal("10"), low_price=Decimal("10"), close_price=Decimal("10"),
+                first_trade_id=7, last_trade_id=7,
+            ),
+        }
+E       AssertionError: assert {} == {('BTC-USD', ...t_trade_id=7)}
+E         
+E         Right contains 3 more items:
+E         {('BTC-USD', datetime.datetime(2026, 12, 12, 10, 0, tzinfo=datetime.timezone.utc)): Agg(product_id='BTC-USD',
+E                                                                                                 window_start=datetime.datetime(2026, 12, 12, 10, 0, tzinfo=datetime.timezone.utc),
+E                                                                                                 trade_count=3,
+E                                                                                                 volume=Decimal('6'),
+E                                                                                                ...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/unit/test_chaos.py:104: AssertionError
+_________ test_compare_calls_a_count_above_the_oracle_a_duplicate_only _________
+
+    def test_compare_calls_a_count_above_the_oracle_a_duplicate_only():
+        serve = {KEY_BTC_10: agg(trade_count=4, volume=Decimal("7"))}
+        report = chaos.compare({KEY_BTC_10: agg()}, serve)
+>       assert report == chaos.Report([KEY_BTC_10], [], [], [], [])
+E       AssertionError: assert Report(duplic...=[], extra=[]) == Report(duplic...=[], extra=[])
+E         
+E         Omitting 4 identical items, use -vv to show
+E         Differing attributes:
+E         ['duplicates']
+E         
+E         Drill down into differing attribute duplicates:
+E           duplicates: [] != [('BTC-USD', datetime.datetime(2026, 12, 12, 10, 0, tzinfo=datetime.timezone.utc))]
+E           Right contains one more item: ('BTC-USD', datetime.datetime(2026, 12, 12, 10, 0, tzinfo=datetime.timezone.utc))
+E           Use -v to get more diff
+
+tests/unit/test_chaos.py:131: AssertionError
+_______ test_compare_calls_a_count_below_the_oracle_short_not_duplicate ________
+
+    def test_compare_calls_a_count_below_the_oracle_short_not_duplicate():
+        report = chaos.compare({KEY_BTC_10: agg()}, {KEY_BTC_10: agg(trade_count=2, last_trade_id=2)})
+>       assert report == chaos.Report([], [KEY_BTC_10], [], [], [])
+E       AssertionError: assert Report(duplic...=[], extra=[]) == Report(duplic...=[], extra=[])
+E         
+E         Omitting 4 identical items, use -vv to show
+E         Differing attributes:
+E         ['short']
+E         
+E         Drill down into differing attribute short:
+E           short: [] != [('BTC-USD', datetime.datetime(2026, 12, 12, 10, 0, tzinfo=datetime.timezone.utc))]
+E           Right contains one more item: ('BTC-USD', datetime.datetime(2026, 12, 12, 10, 0, tzinfo=datetime.timezone.utc))
+E           Use -v to get more diff
+
+tests/unit/test_chaos.py:137: AssertionError
+__________ test_compare_separates_missing_windows_from_extra_windows ___________
+
+    def test_compare_separates_missing_windows_from_extra_windows():
+        report = chaos.compare({KEY_BTC_10: agg(), KEY_ETH_10: agg(product_id="ETH-USD")}, {KEY_BTC_10: agg(), KEY_BTC_11: agg()})
+>       assert report == chaos.Report([], [], [KEY_ETH_10], [], [KEY_BTC_11])
+E       AssertionError: assert Report(duplic...=[], extra=[]) == Report(duplic...mezone.utc))])
+E         
+E         Omitting 3 identical items, use -vv to show
+E         Differing attributes:
+E         ['missing', 'extra']
+E         
+E         Drill down into differing attribute missing:
+E           missing: [] != [('ETH-USD', datetime.datetime(2026, 12, 12, 10, 0, tzinfo=datetime.timezone.utc))]...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/unit/test_chaos.py:142: AssertionError
+____________ test_compare_flags_equal_count_with_a_different_value _____________
+
+    def test_compare_flags_equal_count_with_a_different_value():
+        for field in ("volume", "notional", "open_price", "high_price", "low_price", "close_price", "first_trade_id", "last_trade_id"):
+            wrong = agg(**{field: getattr(agg(), field) + 1})
+>           assert chaos.compare({KEY_BTC_10: agg()}, {KEY_BTC_10: wrong}).mismatched == [KEY_BTC_10], field
+E           AssertionError: volume
+E           assert [] == [('BTC-USD', ...imezone.utc))]
+E             
+E             Right contains one more item: ('BTC-USD', datetime.datetime(2026, 12, 12, 10, 0, tzinfo=datetime.timezone.utc))
+E             Use -v to get more diff
+
+tests/unit/test_chaos.py:148: AssertionError
+_____________ test_serve_csv_rows_become_aggs_keyed_by_utc_window ______________
+
+    def test_serve_csv_rows_become_aggs_keyed_by_utc_window():
+        text = "BTC-USD,2026-12-12 10:00:00,3,6.00000000,580.0000000000000000,100.0,110.0,90.0,90.0,1,3\n"
+>       assert chaos.parse_serve_csv(text) == {KEY_BTC_10: agg(volume=Decimal("6.00000000"), notional=Decimal("580.0000000000000000"))}
+E       AssertionError: assert {} == {('BTC-USD', ...t_trade_id=3)}
+E         
+E         Right contains 1 more item:
+E         {('BTC-USD', datetime.datetime(2026, 12, 12, 10, 0, tzinfo=datetime.timezone.utc)): Agg(product_id='BTC-USD',
+E                                                                                                 window_start=datetime.datetime(2026, 12, 12, 10, 0, tzinfo=datetime.timezone.utc),
+E                                                                                                 trade_count=3,
+E                                                                                                 volume=Decimal('6.00000000'),
+E                                                                                        ...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/unit/test_chaos.py:153: AssertionError
+______________________ test_p99_is_the_nearest_rank_value ______________________
+
+    def test_p99_is_the_nearest_rank_value():
+>       assert chaos.p99(range(1, 101)) == 99
+E       assert 0 == 99
+E        +  where 0 = <function p99 at 0x78e72a8f7740>(range(1, 101))
+E        +    where <function p99 at 0x78e72a8f7740> = chaos.p99
+E        +    and   range(1, 101) = range(1, 101)
+
+tests/unit/test_chaos.py:158: AssertionError
+______ test_latency_is_first_seen_minus_window_end_minus_the_replay_shift ______
+
+    def test_latency_is_first_seen_minus_window_end_minus_the_replay_shift():
+        rows = [(1000.0 + 60 + 44 + 500, 1000.0), (1000.0 + 120 + 30 + 500, 1060.0)]
+>       assert chaos.latencies(rows, shift_s=500.0) == [44.0, 30.0]
+E       assert [] == [44.0, 30.0]
+E         
+E         Right contains 2 more items, first extra item: 44.0
+E         Use -v to get more diff
+
+tests/unit/test_chaos.py:167: AssertionError
+_________ test_replay_shift_is_the_smallest_received_minus_event_time __________
+
+    def test_replay_shift_is_the_smallest_received_minus_event_time():
+        first = ['{"product_id": "BTC-USD", "trade_id": 1, "price": "1", "size": "1", "time": "2026-12-12T10:00:00.000000Z",'
+                 ' "received_at": "2026-12-13T10:00:07.000000Z", "src": "replay"}',
+                 '{"product_id": "ETH-USD", "trade_id": 1, "price": "1", "size": "1", "time": "2026-12-12T10:00:02.000000Z",'
+                 ' "received_at": "2026-12-13T10:00:07.500000Z", "src": "replay"}']
+>       assert chaos.replay_shift(first) == 86400 + 5.5
+E       assert 0.0 == (86400 + 5.5)
+E        +  where 0.0 = <function replay_shift at 0x78e72a8f7880>(['{"product_id": "BTC-USD", "trade_id": 1, "price": "1", "size": "1", "time": "2026-12-12T10:00:00.000000Z", "received...", "size": "1", "time": "2026-12-12T10:00:02.000000Z", "received_at": "2026-12-13T10:00:07.500000Z", "src": "replay"}'])
+E        +    where <function replay_shift at 0x78e72a8f7880> = chaos.replay_shift
+
+tests/unit/test_chaos.py:175: AssertionError
+_______ test_kill_schedule_is_deterministic_per_seed_and_rotates_targets _______
+
+    def test_kill_schedule_is_deterministic_per_seed_and_rotates_targets():
+        first = chaos.kill_schedule(seed=7, n=20)
+        assert first == chaos.kill_schedule(seed=7, n=20)
+>       assert first != chaos.kill_schedule(seed=8, n=20)
+E       assert [] != []
+E        +  where [] = <function kill_schedule at 0x78e72a8f7920>(seed=8, n=20)
+E        +    where <function kill_schedule at 0x78e72a8f7920> = chaos.kill_schedule
+
+tests/unit/test_chaos.py:181: AssertionError
+_______ test_commands_name_the_service_and_the_file_inside_the_container _______
+
+    def test_commands_name_the_service_and_the_file_inside_the_container():
+>       assert chaos.kill_cmds("taskmanager") == (
+            ["docker", "compose", "kill", "taskmanager"],
+            ["docker", "compose", "start", "taskmanager"],
+        )
+E       AssertionError: assert ([], []) == (['docker', '...taskmanager'])
+E         
+E         At index 0 diff: [] != ['docker', 'compose', 'kill', 'taskmanager']
+E         Use -v to get more diff
+
+tests/unit/test_chaos.py:188: AssertionError
+___________ test_replay_refuses_a_capture_outside_the_data_directory ___________
+
+    def test_replay_refuses_a_capture_outside_the_data_directory():
+>       with pytest.raises(ValueError):
+E       Failed: DID NOT RAISE ValueError
+
+tests/unit/test_chaos.py:208: Failed
+_ test_reset_stops_the_apps_before_touching_topics_and_starts_the_job_then_serve_last _
+
+    def test_reset_stops_the_apps_before_touching_topics_and_starts_the_job_then_serve_last():
+        run = FakeRun()
+        chaos.reset(run, flink(), interval_ms=10000, sleep=lambda s: None)
+>       order = [run.index(n) for n in ("stop ingest serve watch", "--delete", "make topics", "truncate", "make job", "up -d serve")]
+                 ^^^^^^^^^^^^
+
+tests/unit/test_chaos.py:215: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_chaos.FakeRun object at 0x78e72a932bd0>
+needle = 'stop ingest serve watch'
+
+    def index(self, needle):
+>       return next(i for i, c in enumerate(self.cmds) if needle in " ".join(c))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       StopIteration
+
+tests/unit/test_chaos.py:67: StopIteration
+_______________ test_reset_cancels_the_running_job_through_rest ________________
+
+    def test_reset_cancels_the_running_job_through_rest():
+        client = flink()
+        chaos.reset(FakeRun(), client, sleep=lambda s: None)
+>       assert ("PATCH", "/jobs/j1") in client.seen
+E       AssertionError: assert ('PATCH', '/jobs/j1') in []
+E        +  where [] = <httpx.Client object at 0x78e72a930a40>.seen
+
+tests/unit/test_chaos.py:225: AssertionError
+_ test_reset_truncates_serve_and_ops_data_but_rewinds_the_offset_instead_of_dropping_it _
+
+    def test_reset_truncates_serve_and_ops_data_but_rewinds_the_offset_instead_of_dropping_it():
+        run = FakeRun()
+        chaos.reset(run, flink(), sleep=lambda s: None)
+>       sql = " ".join(run.cmds[run.index("truncate")])
+                                ^^^^^^^^^^^^^^^^^^^^^
+
+tests/unit/test_chaos.py:231: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_chaos.FakeRun object at 0x78e72bcd7200>, needle = 'truncate'
+
+    def index(self, needle):
+>       return next(i for i, c in enumerate(self.cmds) if needle in " ".join(c))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       StopIteration
+
+tests/unit/test_chaos.py:67: StopIteration
+_________ test_chaos_kills_then_starts_each_target_and_logs_every_kill _________
+
+tmp_path = PosixPath('/tmp/pytest-of-user/pytest-525/test_chaos_kills_then_starts_e0')
+
+    def test_chaos_kills_then_starts_each_target_and_logs_every_kill(tmp_path):
+        run = FakeRun()
+        log = tmp_path / "kills.jsonl"
+        chaos.run_chaos(run, flink(("RUNNING",)), chaos.kill_schedule(seed=1, n=4), log, sleep=lambda s: None)
+        kills = [c[-1] for c in run.cmds if "kill" in c]
+        starts = [c[-1] for c in run.cmds if "start" in c]
+>       assert kills == starts == ["taskmanager", "kafka", "serve", "taskmanager"]
+E       AssertionError: assert [] == ['taskmanager...'taskmanager']
+E         
+E         Right contains 4 more items, first extra item: 'taskmanager'
+E         Use -v to get more diff
+
+tests/unit/test_chaos.py:244: AssertionError
+__ test_chaos_waits_for_a_new_checkpoint_after_the_start_before_the_next_kill __
+
+tmp_path = PosixPath('/tmp/pytest-of-user/pytest-525/test_chaos_waits_for_a_new_che0')
+
+    def test_chaos_waits_for_a_new_checkpoint_after_the_start_before_the_next_kill(tmp_path):
+        run = FakeRun()
+        client = flink(("RUNNING",), checkpoint_ids=[5, 5, 5, 6, 6, 7])
+        chaos.run_chaos(run, client, chaos.kill_schedule(seed=1, n=2), tmp_path / "k.jsonl", sleep=lambda s: None)
+>       assert [r for r in client.seen if r == ("GET", "/jobs/j1/checkpoints")]
+E       assert []
+
+tests/unit/test_chaos.py:256: AssertionError
+_____________ test_chaos_fails_loudly_when_the_job_never_recovers ______________
+
+tmp_path = PosixPath('/tmp/pytest-of-user/pytest-525/test_chaos_fails_loudly_when_t0')
+
+    def test_chaos_fails_loudly_when_the_job_never_recovers(tmp_path):
+        client = flink(job_states=["RUNNING"] + ["RESTARTING"] * 10_000)
+>       with pytest.raises(TimeoutError):
+E       Failed: DID NOT RAISE TimeoutError
+
+tests/unit/test_chaos.py:262: Failed
+_________ test_pending_transactions_are_the_sink_ids_not_yet_committed _________
+
+    def test_pending_transactions_are_the_sink_ids_not_yet_committed():
+>       assert drill.pending_transactions(TXN_LIST, "streamagg-agg1m") == ["streamagg-agg1m-0-12"]
+E       AssertionError: assert [] == ['streamagg-agg1m-0-12']
+E         
+E         Right contains one more item: 'streamagg-agg1m-0-12'
+E         Use -v to get more diff
+
+tests/unit/test_chaos.py:275: AssertionError
+___________ test_epoch_bumped_needs_the_same_id_with_a_higher_epoch ____________
+
+    def test_epoch_bumped_needs_the_same_id_with_a_higher_epoch():
+        before = drill.parse_epochs(DESCRIBE.format(epoch=3))
+>       assert before == {"streamagg-agg1m-0-12": 3}
+E       AssertionError: assert {} == {'streamagg-agg1m-0-12': 3}
+E         
+E         Right contains 1 more item:
+E         {'streamagg-agg1m-0-12': 3}
+E         Use -v to get more diff
+
+tests/unit/test_chaos.py:286: AssertionError
+_________ test_verdict_line_is_one_line_with_status_name_and_evidence __________
+
+    def test_verdict_line_is_one_line_with_status_name_and_evidence():
+>       assert drill.verdict("idle_partition", True, "dup=0 missing=0") == "PASS idle_partition: dup=0 missing=0"
+E       AssertionError: assert '' == 'PASS idle_pa...p=0 missing=0'
+E         
+E         - PASS idle_partition: dup=0 missing=0
+
+tests/unit/test_chaos.py:293: AssertionError
+_______ test_txn_timeout_is_void_when_no_pending_transaction_was_caught ________
+
+    def test_txn_timeout_is_void_when_no_pending_transaction_was_caught():
+        clean = chaos.Report([], [], [], [], [])
+>       assert drill.txn_timeout_verdict([], clean, down_ms=5000, timeout_ms=60000).startswith("FAIL txn_timeout: void")
+E       AssertionError: assert False
+E        +  where False = <built-in method startswith of str object at 0xb3c3f0>('FAIL txn_timeout: void')
+E        +    where <built-in method startswith of str object at 0xb3c3f0> = ''.startswith
+E        +      where '' = <function txn_timeout_verdict at 0x78e72a8900e0>([], Report(duplicates=[], short=[], missing=[], mismatched=[], extra=[]), down_ms=5000, timeout_ms=60000)
+E        +        where <function txn_timeout_verdict at 0x78e72a8900e0> = drill.txn_timeout_verdict
+
+tests/unit/test_chaos.py:299: AssertionError
+_ test_txn_timeout_inside_the_timeout_must_lose_nothing_and_past_it_may_miss_only_pending_windows _
+
+    def test_txn_timeout_inside_the_timeout_must_lose_nothing_and_past_it_may_miss_only_pending_windows():
+        missing = chaos.Report([], [], [KEY_BTC_10], [], [])
+>       assert drill.txn_timeout_verdict(["t"], missing, down_ms=5000, timeout_ms=60000).startswith("FAIL")
+E       AssertionError: assert False
+E        +  where False = <built-in method startswith of str object at 0xb3c3f0>('FAIL')
+E        +    where <built-in method startswith of str object at 0xb3c3f0> = ''.startswith
+E        +      where '' = <function txn_timeout_verdict at 0x78e72a8900e0>(['t'], Report(duplicates=[], short=[], missing=[('BTC-USD', datetime.datetime(2026, 12, 12, 10, 0, tzinfo=datetime.timezone.utc))], mismatched=[], extra=[]), down_ms=5000, timeout_ms=60000)
+E        +        where <function txn_timeout_verdict at 0x78e72a8900e0> = drill.txn_timeout_verdict
+
+tests/unit/test_chaos.py:307: AssertionError
+__ test_late_burst_hold_past_lateness_must_reach_trades_late_and_be_corrected __
+
+    def test_late_burst_hold_past_lateness_must_reach_trades_late_and_be_corrected():
+>       assert drill.late_burst_verdict(hold_s=1200, late_records=14, check_exit=0).startswith("PASS")
+E       AssertionError: assert False
+E        +  where False = <built-in method startswith of str object at 0xb3c3f0>('PASS')
+E        +    where <built-in method startswith of str object at 0xb3c3f0> = ''.startswith
+E        +      where '' = <function late_burst_verdict at 0x78e72a890180>(hold_s=1200, late_records=14, check_exit=0)
+E        +        where <function late_burst_verdict at 0x78e72a890180> = drill.late_burst_verdict
+
+tests/unit/test_chaos.py:314: AssertionError
+_ test_savepoint_path_is_read_from_the_stop_output_and_conflicts_must_be_zero __
+
+    def test_savepoint_path_is_read_from_the_stop_output_and_conflicts_must_be_zero():
+        out = "Suspending job abc ...\nSavepoint completed. Path: file:/flink/savepoints/savepoint-abc-123\n"
+>       assert drill.savepoint_path(out) == "file:/flink/savepoints/savepoint-abc-123"
+E       AssertionError: assert '' == 'file:/flink/...point-abc-123'
+E         
+E         - file:/flink/savepoints/savepoint-abc-123
+
+tests/unit/test_chaos.py:323: AssertionError
+=========================== short test summary info ============================
+FAILED tests/unit/test_chaos.py::test_closed_until_is_the_last_minute_boundary_the_watermark_has_passed
+FAILED tests/unit/test_chaos.py::test_oracle_folds_each_product_minute_and_drops_windows_still_open
+FAILED tests/unit/test_chaos.py::test_compare_calls_a_count_above_the_oracle_a_duplicate_only
+FAILED tests/unit/test_chaos.py::test_compare_calls_a_count_below_the_oracle_short_not_duplicate
+FAILED tests/unit/test_chaos.py::test_compare_separates_missing_windows_from_extra_windows
+FAILED tests/unit/test_chaos.py::test_compare_flags_equal_count_with_a_different_value
+FAILED tests/unit/test_chaos.py::test_serve_csv_rows_become_aggs_keyed_by_utc_window
+FAILED tests/unit/test_chaos.py::test_p99_is_the_nearest_rank_value - assert ...
+FAILED tests/unit/test_chaos.py::test_latency_is_first_seen_minus_window_end_minus_the_replay_shift
+FAILED tests/unit/test_chaos.py::test_replay_shift_is_the_smallest_received_minus_event_time
+FAILED tests/unit/test_chaos.py::test_kill_schedule_is_deterministic_per_seed_and_rotates_targets
+FAILED tests/unit/test_chaos.py::test_commands_name_the_service_and_the_file_inside_the_container
+FAILED tests/unit/test_chaos.py::test_replay_refuses_a_capture_outside_the_data_directory
+FAILED tests/unit/test_chaos.py::test_reset_stops_the_apps_before_touching_topics_and_starts_the_job_then_serve_last
+FAILED tests/unit/test_chaos.py::test_reset_cancels_the_running_job_through_rest
+FAILED tests/unit/test_chaos.py::test_reset_truncates_serve_and_ops_data_but_rewinds_the_offset_instead_of_dropping_it
+FAILED tests/unit/test_chaos.py::test_chaos_kills_then_starts_each_target_and_logs_every_kill
+FAILED tests/unit/test_chaos.py::test_chaos_waits_for_a_new_checkpoint_after_the_start_before_the_next_kill
+FAILED tests/unit/test_chaos.py::test_chaos_fails_loudly_when_the_job_never_recovers
+FAILED tests/unit/test_chaos.py::test_pending_transactions_are_the_sink_ids_not_yet_committed
+FAILED tests/unit/test_chaos.py::test_epoch_bumped_needs_the_same_id_with_a_higher_epoch
+FAILED tests/unit/test_chaos.py::test_verdict_line_is_one_line_with_status_name_and_evidence
+FAILED tests/unit/test_chaos.py::test_txn_timeout_is_void_when_no_pending_transaction_was_caught
+FAILED tests/unit/test_chaos.py::test_txn_timeout_inside_the_timeout_must_lose_nothing_and_past_it_may_miss_only_pending_windows
+FAILED tests/unit/test_chaos.py::test_late_burst_hold_past_lateness_must_reach_trades_late_and_be_corrected
+FAILED tests/unit/test_chaos.py::test_savepoint_path_is_read_from_the_stop_output_and_conflicts_must_be_zero
+26 failed, 1 passed in 0.41s
