@@ -10,7 +10,14 @@ from pathlib import Path
 
 import httpx
 import pytest
-from confluent_kafka import OFFSET_BEGINNING, Consumer, Producer, TopicPartition
+from confluent_kafka import (
+    OFFSET_BEGINNING,
+    Consumer,
+    IsolationLevel,
+    Producer,
+    TopicPartition,
+)
+from confluent_kafka.admin import AdminClient, OffsetSpec
 
 from streamagg.trade import Agg, Trade, parse_agg, serialize_trade, timestamp_ms
 
@@ -71,6 +78,13 @@ def consume(topic: str, isolation: str, want: int, timeout_s: float) -> list[str
     return values
 
 
+def end_offset(topic: str, isolation: IsolationLevel) -> int:
+    partition = TopicPartition(topic, 0)
+    admin = AdminClient({"bootstrap.servers": BOOTSTRAP})
+    futures = admin.list_offsets({partition: OffsetSpec.latest()}, isolation_level=isolation)
+    return futures[partition].result(timeout=30).offset
+
+
 def compose(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["docker", "compose", *args], cwd=ROOT, capture_output=True, text=True, check=False)
 
@@ -103,12 +117,13 @@ def test_agg_is_invisible_to_read_committed_until_its_checkpoint_completes(job: 
     produce(topics["trades"], [T4_IN_LATENESS])
 
     uncommitted = consume(topics["agg_1m"], "read_uncommitted", 2, 60)
-    committed_before = consume(topics["agg_1m"], "read_committed", 2, 5)
+    stable_end = end_offset(topics["agg_1m"], IsolationLevel.READ_COMMITTED)
+    log_end = end_offset(topics["agg_1m"], IsolationLevel.READ_UNCOMMITTED)
     checkpoint(job_id)
     committed_after = consume(topics["agg_1m"], "read_committed", 2, 60)
 
     assert [parse_agg(v) for v in uncommitted] == [FIRE_00_A, FIRE_00_B]
-    assert FIRE_00_B not in [parse_agg(v) for v in committed_before]
+    assert stable_end < log_end
     assert [parse_agg(v) for v in committed_after] == [FIRE_00_A, FIRE_00_B]
 
 
