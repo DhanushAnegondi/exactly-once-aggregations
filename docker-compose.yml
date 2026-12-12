@@ -159,7 +159,8 @@ services:
     command: ["obskit", "watch"]
 
   spark:
-    image: spark:4.0.5-scala2.13-java17-python3-ubuntu
+    image: streamagg/spark:4.0.5
+    build: docker/spark
     profiles: [batch]
     mem_limit: 3g
     volumes: ["./src:/opt/streamagg/src:ro"]
