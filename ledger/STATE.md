@@ -15,3 +15,6 @@
   fixes (template DB per test, broker timestamps, 127.0.0.1, trades archive retention). Suites: unit 95, integration 57.
   FIRST PUSH: origin/main (user token; session token 403 on push to this repo).
 - Running: M1 fix round (M1.4 Opus, M1.8, obskit wiring), tracer M0-M1 (Haiku), M2.2 CI (cicd-engineer, worktree).
+- 2026-12-12 M2.2 CLOSED: CI green on GitHub, runs 48956411504 and 48956617768 (x2): 95 unit, 57 integration on
+  postgres:17.12 + apache/kafka:4.4.0 services. Two real CI bugs fixed on the way (L-006 YAML float; obskit TV2
+  marker race b457dc5). Review SHIP WITH FIXES, fixed. PLAN result 8 MET (pending later suites).
