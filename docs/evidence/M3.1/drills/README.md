@@ -145,3 +145,14 @@ restart). Full logs: `logs/M3.1-drills-B/` (git-ignored).
 
 - Harness change test-first: RED `t3-open-txn-red.txt` (4 assertion failures on the old kill path), GREEN `t3-open-txn-green.txt`.
 - Live pipeline not restored: ingest/serve/watch stopped, drill job a2f1b679 left RUNNING; capture kept as `data/capture/live3-20261212T195851Z.jsonl.gz` (7,028 lines, gzip -t 0).
+
+## R3, R5, R6 harness fixes and reruns (D-010, f3ce47a)
+
+| Drill | Command | Exit | Verdict line (verbatim) | Observed vs design | Result |
+|---|---|---|---|---|---|
+| T2 | `drill.py zombie_taskmanager <slice>` | 0 | `PASS zombie_taskmanager: epochs {'streamagg-agg1m-0-242': 0, 'streamagg-agg1m-0-241': 1, 'streamagg-agg1m-0-240': 2, 'streamagg-agg1m-0-239': 3, 'streamagg-agg1m-0-238': 4} -> {'streamagg-agg1m-0-242': 1, 'streamagg-agg1m-0-241': 2, 'streamagg-agg1m-0-240': 3, 'streamagg-agg1m-0-239': 4, 'streamagg-agg1m-0-238': 5} zombie_silenced_by=self_cancel fenced_log_lines=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0` | old TM: JM heartbeat timeout 20:44:28,053 then cancellation of the window/sink task and the source task 20:44:28,059-064; 0 `ProducerFencedException`; 0 diffs (`t2-r3-verdict.txt`) | PASS per D-010 |
+| T5 variants | `t5_variants.py <slice>` | 0 | `PASS savepoint_variants: reordered_restored=True duplicates=0 short=0 missing=0 mismatched=0 extra=0 conflicts=0 removed_refused=True removed_allowed=True` | reordered restored from sp1; no-late-sink refused (`Cannot map ... operator 76038ec8...`, exit 31), allowed with `--allowNonRestoredState`; back to `flink_job.py` RUNNING from `savepoint-4eac80-...` (`t5-variants-r5-verdict.txt`) | PASS |
+
+- Test-first: RED `r3-r5-r6-red.txt` (7 failed, 6 assertions on the named behaviour; the renamed log reader `old_tm_log` failed on the missing name), GREEN `r3-r5-r6-green.txt` (11 passed). R6 (`late_burst` fails on a non-zero `--apply` exit) was not rerun live; its verdict now prints `apply_exit`.
+- R4 still open: all five ids rose by exactly 1, the same pattern a normal checkpoint gives; the epoch item has no control run.
+- Live pipeline restored: TM restarted, reset at 30000, job 8c6aad1f RUNNING, 0 exceptions, ingest/serve/watch up with `--no-deps`, first `serve.agg_1m` row 31 s after the check started (6 rows, 6 distinct keys, newest window 21:21 UTC).

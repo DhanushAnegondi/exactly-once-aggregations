@@ -1,0 +1,10 @@
+== command: uv run python scripts/drill.py zombie_taskmanager data/capture/live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz (taskmanager restarted first, drill.py at f3ce47a)
+PASS zombie_taskmanager: epochs {'streamagg-agg1m-0-242': 0, 'streamagg-agg1m-0-241': 1, 'streamagg-agg1m-0-240': 2, 'streamagg-agg1m-0-239': 3, 'streamagg-agg1m-0-238': 4} -> {'streamagg-agg1m-0-242': 1, 'streamagg-agg1m-0-241': 2, 'streamagg-agg1m-0-240': 3, 'streamagg-agg1m-0-239': 4, 'streamagg-agg1m-0-238': 5} zombie_silenced_by=self_cancel fenced_log_lines=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0
+exit=0
+== old TM log since 20:40Z: heartbeat timeout, cancellation, fencing lines
+taskmanager-1  | 2026-12-12 20:41:12,899 INFO  org.apache.flink.runtime.taskmanager.Task                    [] - Triggering cancellation of task code Source: trades -> PROCESS, _stream_key_by_map_operator (1/1)#28 (8d41e622c1a6b1af09cf8aa05b843b5c_381904366d6d
+taskmanager-1  | 2026-12-12 20:44:28,053 INFO  org.apache.flink.runtime.taskexecutor.TaskExecutor           [] - The heartbeat of JobManager with id c628776e84f5ca19d73470bbe7b47b3c timed out.
+taskmanager-1  | Caused by: java.util.concurrent.TimeoutException: The heartbeat of JobManager with id c628776e84f5ca19d73470bbe7b47b3c timed out.
+taskmanager-1  | 2026-12-12 20:44:28,059 INFO  org.apache.flink.runtime.taskmanager.Task                    [] - Triggering cancellation of task code TumblingEventTimeWindows -> (Map -> Sink: Writer -> Sink: Committer, Map, Map -> Sink: Writer -> Sink: Committ
+taskmanager-1  | Caused by: java.util.concurrent.TimeoutException: The heartbeat of JobManager with id c628776e84f5ca19d73470bbe7b47b3c timed out.
+taskmanager-1  | 2026-12-12 20:44:28,064 INFO  org.apache.flink.runtime.taskmanager.Task                    [] - Triggering cancellation of task code Source: trades -> PROCESS, _stream_key_by_map_operator (1/1)#0 (d254f8cca1822d6d6df2c9e2662caa05_381904366d6d1
