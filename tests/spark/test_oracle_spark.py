@@ -1,6 +1,6 @@
 import secrets
 from dataclasses import asdict
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import psycopg
@@ -8,11 +8,14 @@ from confluent_kafka import Producer, TopicPartition
 from confluent_kafka.admin import AdminClient
 from psycopg.rows import dict_row
 
+from dqkit.runner import load_checks, run_checks
 from streamagg.trade import Agg, Trade, fold, serialize_trade, timestamp_ms
-from tests.integration.conftest import BOOTSTRAP
+from tests.integration.conftest import BOOTSTRAP, ROOT
 
 DAY = "2026-12-11"
 CUTOFF = "2026-12-11T10:15:00Z"
+DEFAULT_CUTOFF_MS = int(datetime(2026, 12, 12, 0, 10, tzinfo=UTC).timestamp() * 1000)
+CHECKS = load_checks(ROOT / "dq" / "checks")
 CONTAINER_KAFKA = "kafka:19092"
 AGG_FIELDS = list(Agg.__slots__)
 
@@ -49,6 +52,10 @@ def args_for(topic, *extra):
     return ("--day", DAY, "--cutoff", CUTOFF, "--topic", topic["trades"], "--bootstrap", CONTAINER_KAFKA, *extra)
 
 
+def gated_args(topic, flink_url, *extra):
+    return ("--day", DAY, "--topic", topic["trades"], "--bootstrap", CONTAINER_KAFKA, "--flink-url", flink_url, *extra)
+
+
 BTC_AM = [
     trade("BTC-USD", 1, "100.5", "0.5", f"{DAY}T10:00:05.123456"),
     trade("BTC-USD", 2, "101", "0.25", f"{DAY}T10:00:30"),
@@ -65,14 +72,14 @@ AFTER_SCOPE = trade("ETH-USD", 8, "3002", "1", f"{DAY}T10:30:00")
 DUP_OF_2 = trade("BTC-USD", 2, "101", "0.25", f"{DAY}T10:00:30", src="rest")
 
 
-def test_day_recompute_equals_fold_applies_once_and_picks_up_a_late_trade(oracle, clean_pg, kafka_topics):
-    topic = kafka_topics(["trades"])
-    produce(topic["trades"], [([BEFORE_DAY, *BTC_AM, DUP_OF_2, ETH], True), (BTC_PM, True), ([AFTER_SCOPE], True)])
+def test_day_recompute_equals_fold_applies_once_and_picks_up_a_late_trade(oracle, clean_pg, topics):
+    topic = topics()
+    produce(topic["trades"], [([BEFORE_DAY, *BTC_AM, ETH], True), (BTC_PM, True), ([AFTER_SCOPE], True)])
     expected = [fold(BTC_AM), fold(BTC_PM), fold([ETH])]
 
     dry = oracle(*args_for(topic))
     assert dry.returncode == 1, dry.stdout + dry.stderr
-    assert "duplicates_dropped=1" in dry.stdout and "missing_in_stream" in dry.stdout
+    assert "duplicates=0" in dry.stdout and "missing_in_stream" in dry.stdout
     assert count(clean_pg, "serve.agg_1m") == 0
 
     applied = oracle(*args_for(topic, "--apply"))
@@ -101,10 +108,71 @@ def test_day_recompute_equals_fold_applies_once_and_picks_up_a_late_trade(oracle
     assert [(d["product_id"], d["kind"], d["stream_row"]["trade_count"]) for d in diffs] == [("ETH-USD", "stream_behind", 1)]
     eth = serve_rows(clean_pg)[2]
     assert (eth["trade_count"], eth["volume"], eth["notional"], eth["close_price"]) == (2, Decimal("0.2"), Decimal("600.11"), Decimal(3001))
+    with psycopg.connect(clean_pg) as conn:
+        assert [r.violations for r in run_checks(conn, {"recon_counts": CHECKS["recon_counts"]})] == [0]
+        assert conn.execute("select count(*) from ops.recon_run where corrected > 0").fetchone()[0] == 2
 
 
-def test_read_committed_skips_the_aborted_transaction(oracle, clean_pg, kafka_topics):
-    topic = kafka_topics(["trades"], partitions=2)
+def test_any_duplicate_trade_key_refuses_the_run_and_writes_nothing(oracle, clean_pg, topics):
+    topic = topics()
+    produce(topic["trades"], [([*BTC_AM, DUP_OF_2], True)])
+
+    run = oracle(*args_for(topic, "--apply"))
+    assert run.returncode == 4, run.stdout + run.stderr
+    assert "duplicates=1" in run.stdout
+    assert count(clean_pg, "serve.agg_1m") == 0 and count(clean_pg, "ops.recon_run") == 0
+
+
+def test_gate_open_runs_the_day_when_the_watermark_is_past_the_cutoff_and_serve_is_caught_up(oracle, clean_pg, topics, flink_container):
+    topic = topics()
+    produce(topic["trades"], [(BTC_AM, True)])
+    url = flink_container([{"id": "0.currentInputWatermark", "value": str(DEFAULT_CUTOFF_MS + 1)}])
+
+    run = oracle(*gated_args(topic, url, "--apply"))
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert count(clean_pg, "serve.agg_1m") == 1
+
+
+def test_gate_closed_when_the_watermark_is_not_past_the_cutoff(oracle, clean_pg, topics, flink_container):
+    topic = topics()
+    produce(topic["trades"], [(BTC_AM, True)])
+    url = flink_container([{"id": "0.currentInputWatermark", "value": str(DEFAULT_CUTOFF_MS)}])
+
+    run = oracle(*gated_args(topic, url, "--apply"))
+    assert run.returncode == 2, run.stdout + run.stderr
+    assert "watermark" in run.stdout and "not past" in run.stdout
+    assert count(clean_pg, "serve.agg_1m") == 0 and count(clean_pg, "ops.recon_run") == 0
+
+
+def test_gate_closed_when_serve_has_not_caught_up(oracle, clean_pg, topics, flink_container):
+    topic = topics()
+    produce(topic["trades"], [(BTC_AM, True)])
+    pending = Producer({"bootstrap.servers": BOOTSTRAP})
+    pending.produce(topic["agg_1m"], value="{}", partition=0)
+    pending.flush()
+    url = flink_container([{"id": "0.currentInputWatermark", "value": str(DEFAULT_CUTOFF_MS + 1)}])
+
+    run = oracle(*gated_args(topic, url, "--apply"))
+    assert run.returncode == 2, run.stdout + run.stderr
+    assert "serve has not caught up" in run.stdout
+    assert count(clean_pg, "serve.agg_1m") == 0 and count(clean_pg, "ops.recon_run") == 0
+
+
+def test_cutoff_skips_only_the_watermark_check_so_a_lagging_serve_still_refuses(oracle, clean_pg, topics):
+    topic = topics()
+    produce(topic["trades"], [(BTC_AM, True)])
+    pending = Producer({"bootstrap.servers": BOOTSTRAP})
+    pending.produce(topic["agg_1m"], value="{}", partition=0)
+    pending.flush()
+
+    run = oracle(*args_for(topic, "--apply"))
+    assert run.returncode == 2, run.stdout + run.stderr
+    assert "serve has not caught up" in run.stdout and "watermark" not in run.stdout
+    assert count(clean_pg, "serve.agg_1m") == 0 and count(clean_pg, "ops.recon_run") == 0
+
+
+def test_read_committed_skips_the_aborted_transaction(oracle, clean_pg, topics):
+    topic = topics(partitions=2)
     committed = trade("ETH-USD", 1, "3000", "1", f"{DAY}T10:00:10")
     aborted = trade("ETH-USD", 2, "9999", "5", f"{DAY}T10:00:20")
     produce(topic["trades"], [([aborted], False), ([committed], True)])
@@ -115,8 +183,8 @@ def test_read_committed_skips_the_aborted_transaction(oracle, clean_pg, kafka_to
     assert [(r["trade_count"], r["high_price"], r["volume"], r["last_trade_id"]) for r in rows] == [(1, Decimal(3000), Decimal(1), 1)]
 
 
-def test_a_trimmed_partition_refuses_the_day(oracle, clean_pg, kafka_topics):
-    topic = kafka_topics(["trades"])
+def test_a_trimmed_partition_refuses_the_day(oracle, clean_pg, topics):
+    topic = topics()
     produce(topic["trades"], [(BTC_AM, True)])
     admin = AdminClient({"bootstrap.servers": BOOTSTRAP})
     admin.list_topics(topic["trades"], timeout=10)
@@ -130,8 +198,8 @@ def test_a_trimmed_partition_refuses_the_day(oracle, clean_pg, kafka_topics):
     assert count(clean_pg, "serve.agg_1m") == 0 and count(clean_pg, "ops.recon_run") == 0
 
 
-def test_an_unrepresentable_record_fails_the_run_and_writes_nothing(oracle, clean_pg, kafka_topics):
-    topic = kafka_topics(["trades"])
+def test_an_unrepresentable_record_fails_the_run_and_writes_nothing(oracle, clean_pg, topics):
+    topic = topics()
     produce(topic["trades"], [(BTC_AM, True)])
     plain = Producer({"bootstrap.servers": BOOTSTRAP})
     plain.produce(
@@ -148,8 +216,8 @@ def test_an_unrepresentable_record_fails_the_run_and_writes_nothing(oracle, clea
     assert count(clean_pg, "serve.agg_1m") == 0 and count(clean_pg, "ops.recon_run") == 0
 
 
-def test_without_a_cutoff_a_dead_flink_refuses_the_day(oracle, clean_pg, kafka_topics):
-    topic = kafka_topics(["trades"])
+def test_without_a_cutoff_a_dead_flink_refuses_the_day(oracle, clean_pg, topics):
+    topic = topics()
     run = oracle("--day", DAY, "--topic", topic["trades"], "--bootstrap", CONTAINER_KAFKA, "--flink-url", "http://127.0.0.1:1", "--apply")
     assert run.returncode == 2, run.stdout + run.stderr
     assert "watermark" in run.stdout + run.stderr

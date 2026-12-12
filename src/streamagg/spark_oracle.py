@@ -98,7 +98,7 @@ def flink_watermark(base_url: str, timeout: float = 5.0) -> int | None:
             if job["state"] != "RUNNING":
                 continue
             for vertex in get(f"/jobs/{job['jid']}")["vertices"]:
-                if "win-agg-1m" in vertex["name"]:
+                if vertex["name"].startswith("TumblingEventTimeWindows"):
                     marks = get(f"/jobs/{job['jid']}/vertices/{vertex['id']}/watermarks")
                     values = [int(m["value"]) for m in marks if m["id"].endswith("currentInputWatermark")]
                     return min(values) if values else None
@@ -111,8 +111,8 @@ def gate_open(watermark_ms: int | None, cutoff: datetime) -> bool:
     return watermark_ms is not None and watermark_ms > int(cutoff.timestamp() * 1000)
 
 
-def retention_refused(first_seen: dict[int, tuple[int, datetime]], day_start: datetime) -> list[int]:
-    return sorted(p for p, (offset, time) in first_seen.items() if offset > 0 and time > day_start)
+def retention_refused(begins: dict[int, int], first_times: dict[int, datetime], day_start: datetime) -> list[int]:
+    return sorted(p for p, begin in begins.items() if begin > 0 and (p not in first_times or first_times[p] > day_start))
 
 
 def apply(
@@ -171,7 +171,25 @@ def read_kafka(spark: Any, bootstrap: str, topic: str, isolation: str = "read_co
     return reader.load()
 
 
-def log_bounds(spark: Any, bootstrap: str, topic: str) -> tuple[dict[int, int], dict[int, tuple[int, datetime]]]:
+def beginning_offsets(spark: Any, bootstrap: str, topic: str) -> dict[int, int]:
+    kafka = spark._jvm.org.apache.kafka
+    props = spark._jvm.java.util.Properties()
+    props.put("bootstrap.servers", bootstrap)
+    for name in ("key.deserializer", "value.deserializer"):
+        props.put(name, "org.apache.kafka.common.serialization.ByteArrayDeserializer")
+    consumer = kafka.clients.consumer.KafkaConsumer(props)
+    try:
+        partitions = spark._jvm.java.util.ArrayList()
+        for info in consumer.partitionsFor(topic):
+            partitions.add(kafka.common.TopicPartition(topic, info.partition()))
+        return {tp.partition(): offset for tp, offset in consumer.beginningOffsets(partitions).items()}
+    finally:
+        consumer.close()
+
+
+def log_bounds(
+    spark: Any, bootstrap: str, topic: str,
+) -> tuple[dict[int, int], dict[int, int], dict[int, datetime]]:
     from pyspark.sql import functions as F
 
     ends = {
@@ -181,21 +199,18 @@ def log_bounds(spark: Any, bootstrap: str, topic: str) -> tuple[dict[int, int], 
     firsts = (
         read_kafka(spark, bootstrap, topic, isolation="read_uncommitted")
         .groupBy("partition")
-        .agg(F.min("offset").alias("lo"), F.min_by(F.expr("unix_micros(timestamp)"), "offset").alias("micros"))
+        .agg(F.min_by(F.expr("unix_micros(timestamp)"), "offset").alias("micros"))
         .collect()
     )
-    return ends, {r["partition"]: (r["lo"], EPOCH + timedelta(microseconds=r["micros"])) for r in firsts}
+    begins = beginning_offsets(spark, bootstrap, topic)
+    return ends, begins, {r["partition"]: EPOCH + timedelta(microseconds=r["micros"]) for r in firsts}
 
 
 def serve_caught_up(spark: Any, bootstrap: str, positions: list[tuple[str, int, int]]) -> bool:
-    for topic, partition, next_offset in positions:
-        pending = read_kafka(
-            spark, bootstrap, topic,
-            startingOffsets=json.dumps({topic: {str(partition): next_offset}}), endingOffsets="latest",
-        ).count()
-        if pending:
-            return False
-    return True
+    return all(
+        read_kafka(spark, bootstrap, topic).where(f"partition = {int(partition)} and offset >= {int(next_offset)}").isEmpty()
+        for topic, partition, next_offset in positions
+    )
 
 
 def recompute(
@@ -221,37 +236,21 @@ def recompute(
         F.expr("product_id is not null and trade_id is not null and price > 0 and size > 0 and micros is not null and exact"),
     ).withColumn("ok", F.coalesce(F.col("ok"), F.lit(False)))
     read_stats = parsed.agg(
-        F.count("*").alias("rows"), F.sum(F.when(~F.col("ok"), 1).otherwise(0)).alias("rejected")
-    ).first()
-    keyed = (
-        parsed.where("ok")
-        .groupBy("product_id", "trade_id")
-        .agg(
-            F.count("*").alias("n"),
-            F.min("price").alias("price"), F.max("price").alias("price_hi"),
-            F.min("size").alias("size"), F.max("size").alias("size_hi"),
-            F.min("micros").alias("micros"), F.max("micros").alias("micros_hi"),
-        )
-    )
-    key_stats = keyed.agg(
-        F.count("*").alias("keys"),
-        F.sum(F.when(
-            (F.col("price") != F.col("price_hi")) | (F.col("size") != F.col("size_hi")) | (F.col("micros") != F.col("micros_hi")),
-            1,
-        ).otherwise(0)).alias("conflicts"),
+        F.count("*").alias("rows"),
+        F.sum(F.when(~F.col("ok"), 1).otherwise(0)).alias("rejected"),
+        F.count_distinct(F.when(F.col("ok"), F.struct("product_id", "trade_id"))).alias("keys"),
     ).first()
     rejected = read_stats["rejected"] or 0
-    keys = key_stats["keys"]
     stats = {
-        "rows": read_stats["rows"], "rejected": rejected, "keys": keys,
-        "duplicates_dropped": read_stats["rows"] - rejected - keys, "conflicts": key_stats["conflicts"] or 0,
+        "rows": read_stats["rows"], "rejected": rejected, "keys": read_stats["keys"],
+        "duplicates": read_stats["rows"] - rejected - read_stats["keys"],
     }
     print("stats " + " ".join(f"{k}={v}" for k, v in stats.items()), flush=True)
-    if rejected or stats["conflicts"]:
-        raise Refused(REJECTED, f"rejected={rejected} conflicts={stats['conflicts']}: nothing written")
+    if rejected or stats["duplicates"]:
+        raise Refused(REJECTED, f"rejected={rejected} duplicates={stats['duplicates']}: nothing written")
     start, end = int(scope_start.timestamp()), int(scope_end.timestamp())
     windows = (
-        keyed.withColumn("ws", F.expr("(micros div 60000000) * 60"))
+        parsed.where("ok").withColumn("ws", F.expr("(micros div 60000000) * 60"))
         .where((F.col("ws") >= start) & (F.col("ws") + 60 <= end))
         .groupBy("product_id", "ws")
         .agg(
@@ -308,19 +307,17 @@ def run(args: argparse.Namespace) -> int:
     day_start = datetime(day.year, day.month, day.day, tzinfo=UTC)
     cutoff = args.cutoff or day_start + timedelta(days=1) + SETTLE
     scope_end = min(cutoff - SETTLE, day_start + timedelta(days=1))
-    gated = args.cutoff is None
-    if gated:
+    if args.cutoff is None:
         watermark = flink_watermark(args.flink_url)
         if not gate_open(watermark, cutoff):
             raise Refused(GATE, f"flink watermark {watermark} is not past the cutoff {cutoff.isoformat()}")
     spark = spark_session()
     with psycopg.connect(os.environ["PG_DSN"], autocommit=True, row_factory=dict_row) as conn:
-        if gated:
-            positions = [tuple(r.values()) for r in conn.execute("select topic, partition, next_offset from ops.consumer_offset")]
-            if not serve_caught_up(spark, args.bootstrap, positions):
-                raise Refused(GATE, "serve has not caught up with agg_1m")
-        ends, firsts = log_bounds(spark, args.bootstrap, args.topic)
-        trimmed = retention_refused(firsts, day_start)
+        positions = [tuple(r.values()) for r in conn.execute("select topic, partition, next_offset from ops.consumer_offset")]
+        if not serve_caught_up(spark, args.bootstrap, positions):
+            raise Refused(GATE, "serve has not caught up with agg_1m")
+        ends, begins, first_times = log_bounds(spark, args.bootstrap, args.topic)
+        trimmed = retention_refused(begins, first_times, day_start)
         if trimmed:
             raise Refused(RETENTION, f"retention trimmed partitions {trimmed} past {day_start.isoformat()}")
         batch_rows, _ = recompute(spark, args.bootstrap, args.topic, ends, day_start, scope_end) if ends else ([], {})
