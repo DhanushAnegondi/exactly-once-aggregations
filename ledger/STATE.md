@@ -11,3 +11,7 @@
   FIXES -> 3 doc fixes by lead (pending_max_id, diff scope, intra-batch conflicts). Merge checks for M1.3/M1.5/M1.8.
 - M1.1 CLOSED: code-review SHIP WITH FIXES, all fixed by lead (c67b3ce) incl. lead-found Kafka log dir bug (L-001).
 - M1 build workflow running: foundation (M1.2 DDL+fixtures, trade.py), then M1.3-M1.8 in worktrees with reviewers.
+- 2026-12-12 M1 built (14 agents) and merged; reviews: M1.3/1.5/1.6/1.7 SHIP WITH FIXES, M1.4 and M1.8 BLOCK. Lead merge
+  fixes (template DB per test, broker timestamps, 127.0.0.1, trades archive retention). Suites: unit 95, integration 57.
+  FIRST PUSH: origin/main (user token; session token 403 on push to this repo).
+- Running: M1 fix round (M1.4 Opus, M1.8, obskit wiring), tracer M0-M1 (Haiku), M2.2 CI (cicd-engineer, worktree).
