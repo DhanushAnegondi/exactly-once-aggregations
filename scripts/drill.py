@@ -20,6 +20,7 @@ WATERMARK_LAG_LIMIT_S = 60
 METRIC_FETCH_S = 3
 PENDING_STATES = {"Ongoing", "PrepareCommit", "PrepareAbort"}
 SINK_PREFIX = "streamagg"
+STANDBY_UP = compose("--profile", "drill", "up", "-d", "--no-deps", "taskmanager-standby")
 WINDOWS_SQL = "copy (select count(*) from serve.agg_1m) to stdout with csv"
 
 
@@ -103,6 +104,10 @@ def late_records(run: Run) -> int:
     return sum(line.startswith("{") for line in out.splitlines())
 
 
+def fenced_lines(run: Run, since: str) -> int:
+    return run(compose("logs", "--since", since, "taskmanager")).count("ProducerFencedException")
+
+
 def scalar(run: Run, sql: str) -> float:
     return float(run(psql_cmd(sql)).strip())
 
@@ -149,17 +154,18 @@ def idle_partition(client: httpx.Client, file: Path, hold_s: float = 180) -> str
 
 def zombie_taskmanager(client: httpx.Client, file: Path, pause_s: float = 90) -> str:
     trades, replay = start(client, file, {})
-    sh(compose("--profile", "drill", "up", "-d", "taskmanager-standby"))
+    sh(STANDBY_UP)
     chaos.wait(lambda: taskmanagers(client) >= 2, "standby did not register", time.sleep, timeout_s=120)
     new_checkpoint(client)
     before = txn_epochs(sh)
+    paused_at = datetime.now(UTC).isoformat()
     sh(compose("pause", "taskmanager"))
     time.sleep(pause_s)
     chaos.wait(lambda: chaos.job_running(client), "job did not fail over", time.sleep, timeout_s=300)
     sh(compose("unpause", "taskmanager"))
     new_checkpoint(client)
     after = txn_epochs(sh)
-    fenced = sh(compose("logs", "taskmanager")).count("ProducerFencedException")
+    fenced = fenced_lines(sh, paused_at)
     replay.wait()
     report, _ = chaos.settle(sh, trades)
     ok = epoch_bumped(before, after) and report.ok

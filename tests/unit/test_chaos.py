@@ -577,3 +577,15 @@ def test_watermark_ms_returns_the_fresh_read_not_the_stale_one_the_async_metric_
 
     client = httpx.Client(base_url="http://flink", transport=httpx.MockTransport(handler))
     assert drill.watermark_ms(client, sleep=lambda s: None) == pytest.approx(1797070070000, abs=1)
+
+
+def test_standby_start_never_recreates_the_jobmanager_that_runs_the_job():
+    assert "--no-deps" in drill.STANDBY_UP
+    assert drill.STANDBY_UP[-1] == "taskmanager-standby"
+
+
+def test_fenced_count_reads_only_taskmanager_logs_since_the_pause():
+    seen = []
+    log = "x ProducerFencedException\ny\nz ProducerFencedException\n"
+    assert drill.fenced_lines(lambda cmd: seen.append(cmd) or log, "2026-12-12T14:30:00+00:00") == 2
+    assert seen == [chaos.compose("logs", "--since", "2026-12-12T14:30:00+00:00", "taskmanager")]
