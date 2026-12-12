@@ -1,0 +1,15 @@
+        monkeypatch.setattr(drill, "start", lambda client, file, holds: ([], FakeReplay()))
+        monkeypatch.setattr(drill, "taskmanagers", lambda client: 2)
+        monkeypatch.setattr(drill, "new_checkpoint", lambda client: None)
+        monkeypatch.setattr(chaos, "job_running", lambda client: True)
+        monkeypatch.setattr(chaos, "settle", lambda run, trades: (chaos.Report([], [], [], [], []), None))
+        line = drill.zombie_taskmanager(None, Path("capture.jsonl.gz"), pause_s=0)
+>       assert line.startswith("FAIL zombie_taskmanager: epoch read before the pause is empty")
+E       AssertionError: assert False
+E        +  where False = <built-in method startswith of str object at 0x7dbf0c3be830>('FAIL zombie_taskmanager: epoch read before the pause is empty')
+E        +    where <built-in method startswith of str object at 0x7dbf0c3be830> = 'FAIL zombie_taskmanager: epochs {} -> {} fenced_log_lines=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0'.startswith
+
+tests/unit/test_chaos.py:619: AssertionError
+=========================== short test summary info ============================
+FAILED tests/unit/test_chaos.py::test_zombie_taskmanager_fails_before_the_pause_when_the_first_epoch_read_finds_no_agg_sink_id
+1 failed, 57 deselected in 0.20s

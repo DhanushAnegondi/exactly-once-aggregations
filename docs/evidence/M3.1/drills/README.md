@@ -17,6 +17,23 @@ Capture: `data/capture/live-20261212-from20261212T103400Z40m-from20261212T103400
 | T3 60000, T3 900000 | 60 s: missing only inside the pending-txn range; 900 s: 0 missing | not run | OPEN |
 | T4 1200, T4 300 | 20 min: held trades in `trades_late`, correction, `--check` exit 0; 5 min: re-fires only | not run | OPEN |
 | T5 | uids restore state; removing `sink-trades-late` fails until `--allowNonRestoredState`; conflicts 0 | not run | OPEN |
+| T10 rerun (stage A) | second serve: `pg_try_advisory_lock` fails, exits non-zero | `WARNING:streamagg.serve:another serve holds the lock; exiting` (exit 69) | PASS |
+
+## Stage A (run_id 2026-12-12-M3.1-drills-A)
+Before the reset the live app services (ingest, serve, watch) were stopped first, then the newest live capture
+`trades-20261212T164959Z.jsonl.gz` was copied to `data/capture/live2-20261212T170041Z.jsonl.gz` (10,729 lines,
+`gzip -t` ok). The brief said copy, then stop; stopping first keeps a gzip still being written from being cut
+mid-stream. The app image was rebuilt from ce78e2f (`docker compose build serve`, exit 0).
+
+T10 command: `docker compose --profile app run --rm --no-deps serve` next to a running serve
+(`t10-rerun.txt`). Before it, `pg_locks` showed the first serve holding advisory lock objid 745120172 (granted);
+the second serve logged the line above, `serve ended: skipped`, exit 69; the first serve kept running.
+
+`taskmanager-standby` was found `Exited (239)` from the earlier stage (L-013 Metaspace OOM).
+
+| Test | RED | GREEN |
+|---|---|---|
+| `test_zombie_taskmanager_fails_before_the_pause_when_the_first_epoch_read_finds_no_agg_sink_id` (gate L5) | 1 failed: got `FAIL zombie_taskmanager: epochs {} -> {} ...` and the pause ran (`empty-epochs-red.txt`) | 58 passed (`empty-epochs-green.txt`) |
 
 ## T1 observed numbers (rerun)
 - Re-fires from `agg_1m` (`agg_fires.py`, exit 0, `t1-rerun-agg-fires.txt`): held DOGE 23 fires on 11 windows (12 re-fires),

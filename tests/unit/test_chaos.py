@@ -607,6 +607,19 @@ def test_txn_epochs_describes_only_the_newest_agg_sink_ids_not_every_id_the_brok
     assert described == ["streamagg-agg1m-0-299"]
 
 
+def test_zombie_taskmanager_fails_before_the_pause_when_the_first_epoch_read_finds_no_agg_sink_id(monkeypatch):
+    run = FakeRun({"kafka-transactions.sh": TXN_LIST.splitlines()[0] + "\n"})
+    monkeypatch.setattr(drill, "sh", run)
+    monkeypatch.setattr(drill, "start", lambda client, file, holds: ([], FakeReplay()))
+    monkeypatch.setattr(drill, "taskmanagers", lambda client: 2)
+    monkeypatch.setattr(drill, "new_checkpoint", lambda client: None)
+    monkeypatch.setattr(chaos, "job_running", lambda client: True)
+    monkeypatch.setattr(chaos, "settle", lambda run, trades: (chaos.Report([], [], [], [], []), None))
+    line = drill.zombie_taskmanager(None, Path("capture.jsonl.gz"), pause_s=0)
+    assert line.startswith("FAIL zombie_taskmanager: epoch read before the pause is empty")
+    assert not any("pause" in " ".join(cmd) for cmd in run.cmds)
+
+
 def test_parse_epochs_keeps_a_row_whose_last_column_is_empty_as_kafka_4_prints_it():
     real = (
         "CoordinatorId\tTransactionalId      \tProducerId\tProducerEpoch\tTransactionState\tTransactionTimeoutMs\tCurrentTransactionStartTimeMs\tTransactionDurationMs\tTopicPartitions\t\n"

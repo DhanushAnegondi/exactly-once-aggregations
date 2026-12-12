@@ -161,6 +161,9 @@ def zombie_taskmanager(client: httpx.Client, file: Path, pause_s: float = 90) ->
     chaos.wait(lambda: taskmanagers(client) >= 2, "standby did not register", time.sleep, timeout_s=120)
     new_checkpoint(client)
     before = txn_epochs(sh)
+    if not before:
+        replay.wait()
+        return verdict("zombie_taskmanager", False, "epoch read before the pause is empty, no agg sink transactional id to compare")
     paused_at = datetime.now(UTC).isoformat()
     sh(compose("pause", "taskmanager"))
     time.sleep(pause_s)

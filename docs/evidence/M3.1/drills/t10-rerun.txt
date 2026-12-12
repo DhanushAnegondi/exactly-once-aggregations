@@ -1,0 +1,9 @@
+$ docker compose --profile app run --rm --no-deps serve   (2026-12-12T17:01:07Z)
+lock holder before: 51480|745120172|t
+ Container streamagg-serve-run-4e9bfbd617d0 Creating 
+ Container streamagg-serve-run-4e9bfbd617d0 Created 
+WARNING:streamagg.serve:another serve holds the lock; exiting
+INFO:streamagg.serve:serve ended: skipped
+
+exit=69
+first serve still running: serve
