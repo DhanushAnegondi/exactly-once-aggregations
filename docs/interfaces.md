@@ -183,7 +183,8 @@ Write rules:
   `where excluded.trade_count > serve.agg_1m.trade_count`.
 - serve collapses each poll batch to the highest `trade_count` per `(product_id, window_start)` and upserts in that
   key order. Rows whose `trade_count` equals the stored row's but differ in any value column add to the
-  `serve_version_conflict` count in `ops.metric`.
+  `serve_version_conflict` count in `ops.metric`, and so do equal-count rows with different values inside one poll
+  batch (counted before the collapse; one summed metric row per batch).
 - serve holds `pg_try_advisory_lock(hashtext('streamagg-serve'))` for its session; it exits when that returns false.
 - serve advances `ops.consumer_offset` in the same transaction with `... and next_offset = :expected`. Zero rows
   updated means abort.

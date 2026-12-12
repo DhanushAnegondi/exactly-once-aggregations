@@ -61,7 +61,8 @@ A match or heartbeat with `trade_id > max_id + 1` triggers a REST fill of `(max_
 trade. REST pages come newest first (measured: `after=863066511` returned 863066510..863066506), so ingest sorts
 each fill ascending; a fill must return exactly `trade_id - max_id - 1` ids, else it retries. The producer is
 transactional (`transactional.id=streamagg-ingest`, commit every 250 ms). `max_id` advances only after
-`commit_transaction()` returns (the open batch skips on its own highest id). Any abort or commit error exits the
+`commit_transaction()` returns. Inside a batch, skips and gap checks use `pending_max_id` (committed `max_id`, then
+each id buffered in the open transaction), so trade #2 of a batch is neither refetched nor duplicated (M0.3 re-gate). Any abort or commit error exits the
 process; start is the only recovery: `init_transactions()` aborts the dead instance's open transaction (K7, P6),
 then ingest scans each partition back from its `read_committed` end, past commit markers, to the last data record:
 its `trade_id` is `max_id`. An empty partition seeds `max_id` from the websocket `last_match`, never produced.
@@ -164,7 +165,7 @@ the lowest and highest trade_id, in a window and in the rollups; high and low ar
 2. Read `trades` earliest to the end offsets captured at start (S2), `kafka.isolation.level=read_committed` (S4,
    unverified: M1.8 spike gate; the run asserts 0 duplicate `(product_id, trade_id)`), filter `time` to the scope.
    Reverse trigger: a scan over 5 min starts from `startingTimestamp` (S3). Recompute per section 6.
-3. Diff: full outer join with `serve.agg_1m` for D (<= 8,640 rows, in the driver). `missing_in_stream` and
+3. Diff: full outer join with `serve.agg_1m` restricted to the same scope as step 2 (<= 8,640 rows, in the driver). `missing_in_stream` and
    `stream_behind` are corrected; `stream_ahead`, `value_mismatch` (equal count) and `extra_in_stream` are bugs:
    never written, page alert.
 4. `--apply`: one Postgres txn with the `recon_run` row, `recon_diff` rows (both rows as jsonb) and guarded upserts,
