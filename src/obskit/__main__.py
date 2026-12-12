@@ -24,7 +24,12 @@ PROBE_TIMEOUT_S = 2.0
 LATE_DRAIN_TIMEOUT_S = 0.5
 LATE_WINDOW_S = 600.0
 HTTP_TIMEOUT_S = 5.0
-RECORDED = ("ingest_gap", "ingest_heartbeat_age_s", "serve_version_conflict", "dq_violations")
+RECORDED = (
+    "ingest_gap",
+    "ingest_heartbeat_age_s",
+    "serve_version_conflict",
+    "dq_violations",
+)
 # name -> (seconds after which the latest row is stale, value that stands in; None skips it)
 STALE_AFTER: dict[str, tuple[float, float | None]] = {
     "ingest_gap": (30.0, None),
@@ -65,19 +70,22 @@ def tick(watch: Watch) -> None:
         watch.obs.observe(
             "freshness_s", freshness_s(now, ends.get(product)), {"product_id": product}
         )
-    _recorded(watch, now)
+    _recorded(watch.obs, watch.recorded(), now)
     watch.obs.prune()
 
 
-def _recorded(watch: Watch, now: datetime) -> None:
-    for r in watch.recorded():
+def _recorded(obs: Obs, rows: list[Recorded], now: datetime) -> None:
+    for r in rows:
         value = r.value
-        if r.name in STALE_AFTER and (now - r.observed_at).total_seconds() > STALE_AFTER[r.name][0]:
+        if (
+            r.name in STALE_AFTER
+            and (now - r.observed_at).total_seconds() > STALE_AFTER[r.name][0]
+        ):
             stand_in = STALE_AFTER[r.name][1]
             if stand_in is None:
                 continue
             value = stand_in
-        watch.obs.alert(r.name, value, r.labels)
+        obs.alert(r.name, value, r.labels)
 
 
 def _flink(watch: Watch, now: datetime) -> None:

@@ -113,7 +113,11 @@ def handle(
         last = pending_max_id.get(product)
         if last is None:
             return
-        report("ingest_gap", float(heartbeat_gap(msg["last_trade_id"], last)), {"product_id": product})
+        report(
+            "ingest_gap",
+            float(heartbeat_gap(msg["last_trade_id"], last)),
+            {"product_id": product},
+        )
         if msg["last_trade_id"] > last:
             batch.extend(fill(product, last, msg["last_trade_id"] + 1))
             pending_max_id[product] = msg["last_trade_id"]
