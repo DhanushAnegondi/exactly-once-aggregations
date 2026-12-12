@@ -1,0 +1,6 @@
+{"product_id": "BTC-USD", "trade_id": 1183442141, "price": "47508.46", "size": "0.00021912", "time": "2026-12-12T08:23:39.102895Z", "received_at": "2026-12-12T08:23:39.168599Z", "src": "ws"}
+{"product_id": "ETH-USD", "trade_id": 863069958, "price": "1461.4", "size": "0.10771677", "time": "2026-12-12T08:23:42.831433Z", "received_at": "2026-12-12T08:23:42.885672Z", "src": "ws"}
+{"product_id": "SOL-USD", "trade_id": 366301726, "price": "57.88", "size": "7.66914136", "time": "2026-12-12T08:23:39.690860Z", "received_at": "2026-12-12T08:23:39.744551Z", "src": "ws"}
+{"product_id": "XRP-USD", "trade_id": 262092864, "price": "0.7797", "size": "4.9905", "time": "2026-12-12T08:23:48.525571Z", "received_at": "2026-12-12T08:23:48.578995Z", "src": "ws"}
+{"product_id": "DOGE-USD", "trade_id": 176634414, "price": "0.04782", "size": "629.8", "time": "2026-12-12T08:23:53.508697Z", "received_at": "2026-12-12T08:23:53.562118Z", "src": "ws"}
+{"product_id": "LTC-USD", "trade_id": 203274805, "price": "38.626", "size": "0.28038109", "time": "2026-12-12T08:23:40.254496Z", "received_at": "2026-12-12T08:23:40.306522Z", "src": "ws"}

@@ -1,0 +1,26 @@
+REST ORACLE REPORT: [2026-12-12T08:24:00Z, 2026-12-12T11:05:00Z)
+Products: BTC-USD, ETH-USD, SOL-USD, XRP-USD, DOGE-USD, LTC-USD
+
+Per-product summary:
+product_id pages  trades trade_ids                 gaps rest_rows serve_rows
+BTC-USD       82   72218 1183442272..1183514489       0       161        161
+ETH-USD       13   11568 863069973..863081540         0       161        161
+SOL-USD        9    7551 366301750..366309300         0       161        161
+XRP-USD        6    5303 262092870..262098172         0       161        161
+DOGE-USD       1     417 176634415..176634831         0       126        126
+LTC-USD        5    4458 203274808..203279265         0       161        161
+
+Trade ID contiguity gaps (0):
+  none
+
+Rows only in REST (0):
+  none
+
+Rows only in serve (0):
+  none
+
+Rows with differing columns (0):
+  none
+
+SUMMARY: rest_rows=931 serve_rows=931 only_in_rest=0 only_in_serve=0 differing_rows=0 gaps=0
+exit=0

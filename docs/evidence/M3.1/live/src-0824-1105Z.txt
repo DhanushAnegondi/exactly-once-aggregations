@@ -1,0 +1,14 @@
+partition 0: read to offset 86781 of end 86586
+partition 1: read to offset 14614 of end 14595
+partition 2: read to offset 9555 of end 9537
+partition 3: read to offset 6558 of end 6554
+partition 4: read to offset 547 of end 547
+partition 5: read to offset 5123 of end 5121
+[(('BTC-USD', 'rest'), 54969), (('BTC-USD', 'ws'), 17249), (('DOGE-USD', 'rest'), 355), (('DOGE-USD', 'ws'), 62), (('ETH-USD', 'rest'), 9722), (('ETH-USD', 'ws'), 1846), (('LTC-USD', 'rest'), 3663), (('LTC-USD', 'ws'), 795), (('SOL-USD', 'rest'), 6179), (('SOL-USD', 'ws'), 1372), (('XRP-USD', 'rest'), 4447), (('XRP-USD', 'ws'), 856)]
+BTC-USD n 72218 distinct 72218 min 1183442272 max 1183514489
+DOGE-USD n 417 distinct 417 min 176634415 max 176634831
+ETH-USD n 11568 distinct 11568 min 863069973 max 863081540
+LTC-USD n 4458 distinct 4458 min 203274808 max 203279265
+SOL-USD n 7551 distinct 7551 min 366301750 max 366309300
+XRP-USD n 5303 distinct 5303 min 262092870 max 262098172
+exit=0

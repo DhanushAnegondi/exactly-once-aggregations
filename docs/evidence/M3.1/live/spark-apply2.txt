@@ -1,0 +1,5 @@
+spark=4.0.5 tz=UTC ansi=true
+stats rows=113659 rejected=0 keys=113659 duplicates=0
+day=2026-12-12 windows_batch=878 windows_stream=878 diffs=0
+run_id=2026-12-12-e5c992743342703f applied=False
+exit=0

@@ -1,0 +1,2 @@
+records 63045 distinct 63045 max_time 2026-12-12T10:21:59.964480Z
+[('BTC-USD', 50001), ('DOGE-USD', 315), ('LTC-USD', 3373), ('SOL-USD', 5636), ('XRP-USD', 3720)]

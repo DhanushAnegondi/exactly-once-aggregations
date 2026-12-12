@@ -1,0 +1,17 @@
+trades:0:85640
+trades:1:14246
+trades:2:9387
+trades:3:6477
+trades:4:533
+trades:5:5086
+earliest trades:0:0
+earliest trades:1:0
+earliest trades:2:0
+earliest trades:3:0
+earliest trades:4:0
+earliest trades:5:0
+trades_late:0:63048
+earliest trades_late:0:0
+agg_1m:0:5900
+earliest agg_1m:0:0
+2026-12-12T11:14:51Z

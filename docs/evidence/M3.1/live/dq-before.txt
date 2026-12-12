@@ -1,0 +1,13 @@
+correction_lost 0
+notional_bounds 0
+ohlc_bounds 0
+recon_counts 0
+scale_overflow 0
+trade_id_gap 5
+  {"rule_id": "trade_id_gap", "product_id": "BTC-USD", "window_start": "2026-12-12 10:22:00+00:00", "first_trade_id": 1183493369, "previous_last_trade_id": 1183443367}
+  {"rule_id": "trade_id_gap", "product_id": "DOGE-USD", "window_start": "2026-12-12 10:23:00+00:00", "first_trade_id": 176634735, "previous_last_trade_id": 176634419}
+  {"rule_id": "trade_id_gap", "product_id": "LTC-USD", "window_start": "2026-12-12 10:22:00+00:00", "first_trade_id": 203278266, "previous_last_trade_id": 203274892}
+  {"rule_id": "trade_id_gap", "product_id": "SOL-USD", "window_start": "2026-12-12 10:22:00+00:00", "first_trade_id": 366307513, "previous_last_trade_id": 366301876}
+  {"rule_id": "trade_id_gap", "product_id": "XRP-USD", "window_start": "2026-12-12 10:12:00+00:00", "first_trade_id": 262096638, "previous_last_trade_id": 262092917}
+window_contiguity 0
+exit=1

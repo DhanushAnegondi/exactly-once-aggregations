@@ -1,0 +1,8 @@
+correction_lost 0
+notional_bounds 0
+ohlc_bounds 0
+recon_counts 0
+scale_overflow 0
+trade_id_gap 0
+window_contiguity 0
+exit=0
