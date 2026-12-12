@@ -49,3 +49,7 @@
   (T2 criterion) and D-011 (T3 trigger; commit-window loss case covered by the broker test). Final drill fixes
   running (wf_0c07d331-c01): T3 with the LSO-gap trigger, T2 verdict per D-010, t5_variants rerun, apply exit code.
   No further re-gate loop (I-010): the final governor gate (Fable) audits M3.1 with the rest.
+- 2026-12-12 ~21:45 UTC M3.1 drills all PASS (T3 60000/900000 with a pending txn caught, T2 per D-010 by self-cancel,
+  T5 variants, T4, T10); chaos reset --no-deps (41d7f8d). CI green on 6cc05eb (run 49019072452, incl. the real-broker
+  Kafka tests). M4.2 README complete (719d4b2): demo 10 min 38 s exit 0, whiteboard, unit 180, integration 64.
+  Next: README fact-check, tracer final, governor final gate (Fable).
