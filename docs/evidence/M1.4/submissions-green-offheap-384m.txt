@@ -1,0 +1,23 @@
+Same 20 submissions after taskmanager.memory.task.off-heap.size: 384m (direct limit 670.7 MiB). Direct plateaus at ~310 MiB from submission 6; metaspace cycles 224-251 MiB (class unloading).
+start {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 39, 'Direct': 164}
+submission 1: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 90, 'Direct': 190}
+submission 2: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 117, 'Direct': 214}
+submission 3: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 144, 'Direct': 238}
+submission 4: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 170, 'Direct': 262}
+submission 5: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 197, 'Direct': 286}
+submission 6: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 223, 'Direct': 310}
+submission 7: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 249, 'Direct': 310}
+submission 8: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 223, 'Direct': 310}
+submission 9: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 250, 'Direct': 310}
+submission 10: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 224, 'Direct': 308}
+submission 11: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 250, 'Direct': 310}
+submission 12: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 224, 'Direct': 309}
+submission 13: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 250, 'Direct': 311}
+submission 14: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 224, 'Direct': 311}
+submission 15: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 250, 'Direct': 309}
+submission 16: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 224, 'Direct': 309}
+submission 17: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 250, 'Direct': 311}
+submission 18: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 224, 'Direct': 309}
+submission 19: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 251, 'Direct': 308}
+submission 20: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:35959-ad4d19', 'Metaspace': 224, 'Direct': 311}
+exit 0

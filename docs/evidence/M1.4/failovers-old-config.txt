@@ -1,0 +1,23 @@
+25 failovers (poison record, fixed-delay restarts) on the OLD config (task off-heap 0), fresh TM: direct flat 188-190 MiB, metaspace 89->93 MiB. Failovers do not leak; job submissions do.
+$ STREAMAGG_FAILOVERS=1 uv run pytest tests/flink -q -s -k survives_25
+failover 2: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 89, 'Direct': 189}
+failover 3: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 90, 'Direct': 188}
+failover 4: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 90, 'Direct': 188}
+failover 6: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 91, 'Direct': 190}
+failover 7: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 91, 'Direct': 190}
+failover 9: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 91, 'Direct': 190}
+failover 10: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 92, 'Direct': 190}
+failover 11: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 92, 'Direct': 191}
+failover 13: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 92, 'Direct': 190}
+failover 14: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 92, 'Direct': 191}
+failover 16: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 93, 'Direct': 189}
+failover 17: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 93, 'Direct': 190}
+failover 18: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 93, 'Direct': 190}
+failover 20: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 93, 'Direct': 190}
+failover 21: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 93, 'Direct': 190}
+failover 23: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 93, 'Direct': 190}
+failover 24: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 93, 'Direct': 190}
+failover 26: taskmanager {'id': '172.20.0.5:40813-9b253c', 'Metaspace': 93, 'Direct': 190}
+.
+1 passed, 3 deselected in 195.32s (0:03:15)
+exit 0

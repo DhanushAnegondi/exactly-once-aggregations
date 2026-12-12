@@ -1,0 +1,17 @@
+Job submissions (create topics, submit, checkpoint 1, 3 trades, one fire, cancel) on one TM, taskmanager.memory.task.off-heap.size unset (0): direct limit 286.7 MiB.
+Direct/Metaspace in MiB from REST Status.JVM.Memory.*; fired=False from submission 6 on, submission 10 never completed checkpoint 1 (the gate1-run2 failure).
+start {'id': '172.20.0.5:36727-402a50'}
+submission 1: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:36727-402a50', 'Metaspace': 90, 'Direct': 188}
+submission 2: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:36727-402a50', 'Metaspace': 117, 'Direct': 211}
+submission 3: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:36727-402a50', 'Metaspace': 144, 'Direct': 233}
+submission 4: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:36727-402a50', 'Metaspace': 171, 'Direct': 253}
+submission 5: checkpoint 1 completed=True fired=True taskmanager {'id': '172.20.0.5:36727-402a50', 'Metaspace': 197, 'Direct': 276}
+submission 6: checkpoint 1 completed=True fired=False taskmanager {'id': '172.20.0.5:36727-402a50', 'Metaspace': 223, 'Direct': 284}
+submission 7: checkpoint 1 completed=True fired=False taskmanager {'id': '172.20.0.5:36727-402a50', 'Metaspace': 223, 'Direct': 284}
+submission 8: checkpoint 1 completed=True fired=False taskmanager {'id': '172.20.0.5:36727-402a50', 'Metaspace': 224, 'Direct': 284}
+submission 9: checkpoint 1 completed=True fired=False taskmanager {'id': '172.20.0.5:36727-402a50', 'Metaspace': 224, 'Direct': 284}
+submission 10: checkpoint 1 completed=False fired=False taskmanager {'id': '172.20.0.5:36727-402a50', 'Metaspace': 225, 'Direct': 286}
+
+$ docker compose logs --since 25m taskmanager | grep -oE "OutOfMemoryError: [A-Za-z ]+" | sort | uniq -c
+    316 OutOfMemoryError: Cannot reserve
+      7 OutOfMemoryError: Direct buffer memory

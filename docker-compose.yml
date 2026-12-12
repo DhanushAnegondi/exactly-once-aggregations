@@ -12,6 +12,7 @@ x-flink: &flink
       jobmanager.rpc.address: jobmanager
       jobmanager.memory.process.size: 1024m
       taskmanager.memory.process.size: 2048m
+      taskmanager.memory.task.off-heap.size: 384m
       taskmanager.numberOfTaskSlots: 2
       state.backend.type: rocksdb
       execution.checkpointing.incremental: true

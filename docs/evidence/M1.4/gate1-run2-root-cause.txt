@@ -1,0 +1,22 @@
+Root cause of gate1-run2-failed-unexplained.txt (60 s, no commit after the trigger), 2026-12-12, etl-developer fix round.
+Job test_ed2a9261_streamagg 7ae3c131 deployed 08:25:21 UTC; its checkpoint 1 (task-start) got 0 of 2 acks and FAILED after 118 s; the test's trigger queued behind it (max concurrent 1), so nothing committed.
+
+$ curl -s localhost:8081/jobs/7ae3c131fe914883f78bf84510a061a6/checkpoints/details/1
+{'id': 1, 'status': 'FAILED', 'trigger_timestamp': 1797063924468, 'latest_ack_timestamp': -1, 'end_to_end_duration': 118228, 'num_subtasks': 2, 'num_acknowledged_subtasks': 0}
+[(1, 'FAILED', 118228, 'Checkpoint Coordinator is suspending.')]
+
+$ docker compose logs --timestamps taskmanager | grep T08:25 (first OOM, 6 s after deploy)
+taskmanager-1  | 2026-12-12T08:25:21.802557763Z 2026-12-12 08:25:21,800 INFO  org.apache.flink.runtime.taskexecutor.slot.TaskSlotTableImpl [] - Activate slot b8d0a708064f45854d0f36a3ec6d5746.
+taskmanager-1  | 2026-12-12T08:25:21.802594183Z 2026-12-12 08:25:21,801 INFO  org.apache.flink.runtime.state.changelog.StateChangelogStorageLoader [] - Creating a changelog storage with name 'memory'.
+taskmanager-1  | 2026-12-12T08:25:21.802600963Z 2026-12-12 08:25:21,802 INFO  org.apache.flink.runtime.state.TaskExecutorChannelStateExecutorFactoryManager [] - Creating the channel state executor factory for job id 7ae3c131fe914883f78bf845
+taskmanager-1  | 2026-12-12T08:25:21.802706282Z 2026-12-12 08:25:21,802 INFO  org.apache.flink.runtime.taskexecutor.TaskExecutor           [] - Received task Source: trades -> PROCESS, _stream_key_by_map_operator (1/1)#0 (83154d8b3ec742edf1
+taskmanager-1  | 2026-12-12T08:25:21.803600811Z 2026-12-12 08:25:21,803 INFO  org.apache.flink.runtime.taskmanager.Task                    [] - Source: trades -> PROCESS, _stream_key_by_map_operator (1/1)#0 (83154d8b3ec742edf1ff789562903fb6
+taskmanager-1  | 2026-12-12T08:25:21.803664451Z 2026-12-12 08:25:21,803 INFO  org.apache.flink.runtime.taskexecutor.slot.TaskSlotTableImpl [] - Activate slot b8d0a708064f45854d0f36a3ec6d5746.
+taskmanager-1  | 2026-12-12T08:25:21.804737460Z 2026-12-12 08:25:21,803 INFO  org.apache.flink.runtime.taskmanager.Task                    [] - Loading JAR files for task Source: trades -> PROCESS, _stream_key_by_map_operator (1/1)#0 (83154
+taskmanager-1  | 2026-12-12T08:25:21.804758130Z 2026-12-12 08:25:21,804 INFO  org.apache.flink.runtime.blob.BlobClient                     [] - Downloading 7ae3c131fe914883f78bf84510a061a6/p-2b94cd3c33827e9df55c54cea2d458298d93bd37-4088c5cf
+taskmanager-1  | 2026-12-12T08:25:21.805339499Z 2026-12-12 08:25:21,805 INFO  org.apache.flink.runtime.taskexecutor.TaskExecutor           [] - Received task TumblingEventTimeWindows -> (Map -> Sink: Writer -> Sink: Committer, Map, Map -> S
+taskmanager-1  | 2026-12-12T08:25:21.806475157Z 2026-12-12 08:25:21,806 INFO  org.apache.flink.runtime.taskmanager.Task                    [] - TumblingEventTimeWindows -> (Map -> Sink: Writer -> Sink: Committer, Map, Map -> Sink: Writer ->
+taskmanager-1  | 2026-12-12T08:25:21.806502607Z 2026-12-12 08:25:21,806 INFO  org.apache.flink.runtime.taskmanager.Task                    [] - Loading JAR files for task TumblingEventTimeWindows -> (Map -> Sink: Writer -> Sink: Committer, 
+taskmanager-1  | 2026-12-12T08:25:27.250008490Z Dec 12, 2026 8:25:27 AM org.apache.beam.vendor.grpc.v1p60p1.io.netty.channel.AbstractChannelHandlerContext invokeExceptionCaught
+taskmanager-1  | 2026-12-12T08:25:27.250044710Z WARNING: An exception 'java.lang.OutOfMemoryError: Cannot reserve 2097152 bytes of direct buffer memory (allocated: 300591520, limit: 300647712)' [enable DEBUG level for full stacktrace] was t
+taskmanager-1  | 2026-12-12T08:25:27.250051959Z java.lang.OutOfMemoryError: Cannot reserve 2097152 bytes of direct buffer memory (allocated: 300591520, limit: 300647712)
