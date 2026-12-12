@@ -104,7 +104,7 @@ def test_day_recompute_equals_fold_applies_once_and_picks_up_a_late_trade(oracle
 
 
 def test_read_committed_skips_the_aborted_transaction(oracle, clean_pg, kafka_topics):
-    topic = kafka_topics(["trades"])
+    topic = kafka_topics(["trades"], partitions=2)
     committed = trade("ETH-USD", 1, "3000", "1", f"{DAY}T10:00:10")
     aborted = trade("ETH-USD", 2, "9999", "5", f"{DAY}T10:00:20")
     produce(topic["trades"], [([aborted], False), ([committed], True)])

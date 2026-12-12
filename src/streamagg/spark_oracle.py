@@ -203,10 +203,8 @@ def recompute(
 ) -> tuple[list[Row], dict[str, int]]:
     from pyspark.sql import functions as F
 
-    raw = read_kafka(
-        spark, bootstrap, topic,
-        startingOffsets="earliest", endingOffsets=json.dumps({topic: {str(p): o for p, o in ends.items()}}),
-    )
+    below_end = " or ".join(f"(partition = {int(p)} and offset < {int(o)})" for p, o in ends.items())
+    raw = read_kafka(spark, bootstrap, topic).where(below_end)
     fields = F.from_json(
         F.col("value").cast("string"), "product_id string, trade_id long, price string, size string, time string"
     )
@@ -316,7 +314,7 @@ def run(args: argparse.Namespace) -> int:
         if not gate_open(watermark, cutoff):
             raise Refused(GATE, f"flink watermark {watermark} is not past the cutoff {cutoff.isoformat()}")
     spark = spark_session()
-    with psycopg.connect(os.environ["PG_DSN"], row_factory=dict_row) as conn:
+    with psycopg.connect(os.environ["PG_DSN"], autocommit=True, row_factory=dict_row) as conn:
         if gated:
             positions = [tuple(r.values()) for r in conn.execute("select topic, partition, next_offset from ops.consumer_offset")]
             if not serve_caught_up(spark, args.bootstrap, positions):
