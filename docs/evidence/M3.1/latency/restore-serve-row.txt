@@ -1,0 +1,7 @@
+ rows | products |    newest_window    |     newest_first_seen      |      age       
+------+----------+---------------------+----------------------------+----------------
+   14 |        6 | 2026-12-12 16:51:00 | 2026-12-12 16:52:31.519353 | 00:00:47.40276
+(1 row)
+
+128d12d1efe347164299d522cd8e2f58 RUNNING
+checkpoints {'restored': 0, 'total': 8, 'in_progress': 0, 'completed': 7, 'failed': 1}

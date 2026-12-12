@@ -1,0 +1,5 @@
+{"interval_ms": 5000, "p99_s": null, "windows": 0, "capture": "live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz"}
+{"interval_ms": 5000, "p99_s": 16.85367910131754, "windows": 81, "capture": "live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz"}
+{"interval_ms": 10000, "p99_s": 20.990979098038224, "windows": 81, "capture": "live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz"}
+{"interval_ms": 30000, "p99_s": 30.81389906912227, "windows": 81, "capture": "live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz"}
+{"interval_ms": 60000, "p99_s": 61.26234301441946, "windows": 81, "capture": "live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz"}
