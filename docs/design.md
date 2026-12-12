@@ -25,7 +25,7 @@ minute here. Streaming is lifted because the spec's subject is barriers, 2PC and
 | Peak for design | 10x = 130 trades/s | inferred (no peak measured) |
 | Arrival lag `received_at - time` | p50 0.051 s, p99 0.096 s, max 0.190 s (includes clock skew) | measured |
 | Disorder | 0 of 1,154 trades back in time within a product; cross-product max 0.001 s; 0 id gaps | measured |
-| Retention | topics 7 d; `serve.agg_1m` kept; `ops.metric` 14 d | inferred |
+| Retention | topics unlimited (`retention.ms=-1`: records carry event-time timestamps, so a replayed capture must not expire on landing); `serve.agg_1m` kept; `ops.metric` 14 d | decided (M1.4) |
 | PII | none: public market data; order ids and side dropped at ingest | inferred |
 | Cost ceiling | $0, one laptop (8 CPU, 15 GB, ~11 GB free RAM, 95 GB free disk); REST <= 8 req/s of 10 (C5) | measured + cited |
 
@@ -41,9 +41,9 @@ Coinbase ws (`matches`, `heartbeat`) -> `ingest` -> Kafka `trades` -> PyFlink ->
 
 | Dataset | Grain, key | Version | Writer | Reader |
 |---|---|---|---|---|
-| `trades` (6 partitions, one per product by the frozen table in `interfaces.md`, 7 d) | one record per (product_id, trade_id), per product ids rise by exactly 1 | trade_id (Coinbase) | ingest | Flink, Spark, obskit (lateness) |
-| `trades_late` (1 partition, 7 d) | one record per trade later than window end + 10 min | - | Flink | obskit (late rate), correction (dirty days) |
-| `agg_1m` (1 partition, key `product_id`, 7 d) | one record per fire of (product_id, window_start) | `trade_count` | Flink | serve |
+| `trades` (6 partitions, one per product by the frozen table in `interfaces.md`, retention -1) | one record per (product_id, trade_id), per product ids rise by exactly 1 | trade_id (Coinbase) | ingest | Flink, Spark, obskit (lateness) |
+| `trades_late` (1 partition, no key, retention -1) | one record per trade later than window end + 10 min | - | Flink | obskit (late rate), correction (dirty days) |
+| `agg_1m` (1 partition, no key, retention -1) | one record per fire of (product_id, window_start) | `trade_count` | Flink | serve |
 | `serve.agg_1m` | one row per (product_id, window_start) minute with >= 1 trade; empty minutes have no row | `trade_count` | serve, Spark | views, dqkit, oracle |
 | `serve.agg_1h`, `serve.agg_1d` | views, one row per (product_id, UTC hour) and (product_id, UTC `date`) | - | - | consumers |
 | `ops.consumer_offset` | one row per (topic, partition) | `next_offset` | serve | serve on start |
@@ -238,9 +238,9 @@ and `trades` is empty, since replay reuses the live transactional id and the ski
 
 | Metric | Source | Alert |
 |---|---|---|
-| watermark lag: now - `currentOutputWatermark` of the window operator | Flink REST (F19, F20; metric id spelling unverified) | warn > 60 s; page > 20 min (spec: 2 x lateness) |
+| watermark lag: now - min `currentInputWatermark` over subtasks of the vertex named `TumblingEventTimeWindows...` | Flink REST `/vertices/:id/watermarks` (F19; ids read from the live job 2026-12-12) | warn > 60 s; page > 20 min (spec: 2 x lateness) |
 | checkpoint duration p99, size, failures | `/jobs/:id/checkpoints` (F19) | page p99 > 15 s (half the interval) or any failure in 5 min |
-| late rate | `trades_late` per 10 min; `numLateRecordsDropped` (F20) | warn on > 0 late; page on dropped > 0 |
+| late rate | `trades_late` per 10 min (`numLateRecordsDropped` is not used: PyFlink counts it only without a late side output, and this job has one) | warn on > 0 late |
 | serve lag in time | `read_committed` probe from `next_offset` (short timeout): now - timestamp of the first data record, 0 when none arrives before the end (commit markers hold offsets) | page > 120 s |
 | stuck transaction | `agg_1m` log end - LSO (K5) | page when > 0 for 90 s (3 x interval) |
 | ingest gap | heartbeat `last_trade_id` - produced `max_id`; heartbeat age | page on gap > 0 for 10 s or age > 10 s |
@@ -283,7 +283,7 @@ VWAP = `notional / volume` at query time, never stored or averaged.
 | Closed period | day D is stream-final at D+1 00:10 UTC; a correction restates in place (de-design rule 7 flip: nobody files on closed totals) |
 | As-reported | `ops.recon_diff` is the audit record: `stream_row` is the served row before a correction (query in `interfaces.md`) |
 | As-of | `select product_id, trade_count, volume, notional from serve.agg_1d where day = :d order by product_id` |
-| Restatement window | 7 days (`trades` retention) |
+| Restatement window | as far back as `trades` still holds the day (retention -1; the oracle refuses a day whose log start was trimmed) |
 | Who is told | `ops.alert` row `restatement` (warn) per corrected day |
 | Reconciliation | Spark recompute per (product, minute); independent Coinbase REST oracle (M3.2) |
 | On a failed check | fail open: rows stay served, the diff is recorded, a page alert fires on bug kinds |

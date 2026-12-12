@@ -6,7 +6,6 @@ from obskit.flink import (
     JobStatus,
     checkpoint_stats,
     job_status,
-    late_dropped,
     watermark_lag_s,
 )
 
@@ -84,7 +83,7 @@ JOB = {
     "/jobs/j1": {
         "vertices": [
             {"id": "vs", "name": "Source: trades"},
-            {"id": "vw", "name": "win-agg-1m: Window"},
+            {"id": "vw", "name": "TumblingEventTimeWindows -> (Map -> Sink: Writer -> Sink: Committer, Map)"},
         ]
     }
 }
@@ -92,29 +91,16 @@ JOB = {
 
 def test_watermark_lag_uses_the_slowest_subtask_of_the_window_vertex() -> None:
     marks = [
-        {"id": "0.currentOutputWatermark", "value": str(NOW_MS - 30_000)},
-        {"id": "1.currentOutputWatermark", "value": str(NOW_MS - 90_000)},
+        {"id": "0.currentInputWatermark", "value": str(NOW_MS - 30_000)},
+        {"id": "1.currentInputWatermark", "value": str(NOW_MS - 90_000)},
     ]
     routes = JOB | {"/jobs/j1/vertices/vw/watermarks": marks}
     assert watermark_lag_s(client(routes), "j1", NOW) == 90.0
 
 
 def test_watermark_lag_is_none_before_any_watermark_and_without_the_vertex() -> None:
-    marks = [{"id": "0.currentOutputWatermark", "value": NO_WATERMARK}]
+    marks = [{"id": "0.currentInputWatermark", "value": NO_WATERMARK}]
     routes = JOB | {"/jobs/j1/vertices/vw/watermarks": marks}
     assert watermark_lag_s(client(routes), "j1", NOW) is None
     other = {"/jobs/j1": {"vertices": [{"id": "vs", "name": "Source"}]}}
     assert watermark_lag_s(client(other), "j1", NOW) is None
-
-
-def test_late_dropped_sums_the_counter_ids_found_on_the_window_vertex() -> None:
-    listing = [
-        {"id": "0.win-agg-1m.numLateRecordsDropped"},
-        {"id": "0.win-agg-1m.numRecordsOut"},
-    ]
-    wanted = "/jobs/j1/vertices/vw/subtasks/metrics?get=0.win-agg-1m.numLateRecordsDropped&agg=sum"
-    routes = JOB | {
-        "/jobs/j1/vertices/vw/subtasks/metrics": listing,
-        wanted: [{"id": "0.win-agg-1m.numLateRecordsDropped", "sum": 7.0}],
-    }
-    assert late_dropped(client(routes), "j1") == 7.0

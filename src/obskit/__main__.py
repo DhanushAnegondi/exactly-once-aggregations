@@ -98,7 +98,6 @@ def _flink(watch: Watch, now: datetime) -> None:
             return
         stats = flink.checkpoint_stats(watch.flink, status.jid, now)
         lag = flink.watermark_lag_s(watch.flink, status.jid, now)
-        dropped = flink.late_dropped(watch.flink, status.jid)
     except httpx.HTTPError as e:
         log.error("flink_unreachable error=%s", type(e).__name__)
         obs.observe("job_not_running", 1.0)
@@ -109,7 +108,6 @@ def _flink(watch: Watch, now: datetime) -> None:
         "checkpoint_alignment_bytes": stats.alignment_bytes,
         "checkpoint_failures_5m": float(stats.failed_5m),
         "watermark_lag_s": lag,
-        "late_dropped": dropped,
     }
     for name, value in readings.items():
         if value is not None:

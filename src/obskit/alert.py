@@ -29,7 +29,6 @@ RULES: dict[str, Rule] = {
     "checkpoint_duration_p99_ms": Rule((("page", 15_000.0),)),
     "checkpoint_failures_5m": Rule((("page", 0.0),)),
     "late_trades_10m": Rule((("warn", 0.0),)),
-    "late_dropped": Rule((("page", 0.0),)),
     "serve_lag_s": Rule((("page", 120.0),)),
     "stuck_records": Rule((("page", 0.0),), hold_s=90.0),
     "ingest_gap": Rule((("page", 0.0),), hold_s=10.0),

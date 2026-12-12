@@ -19,11 +19,10 @@ CHECKPOINTS = {
 }
 ROUTES = {
     "/jobs/j1/checkpoints": CHECKPOINTS,
-    "/jobs/j1": {"vertices": [{"id": "vw", "name": "win-agg-1m"}]},
+    "/jobs/j1": {"vertices": [{"id": "vw", "name": "TumblingEventTimeWindows -> Map"}]},
     "/jobs/j1/vertices/vw/watermarks": [
-        {"id": "0.currentOutputWatermark", "value": str(NOW_MS - 30_000)}
+        {"id": "0.currentInputWatermark", "value": str(NOW_MS - 30_000)}
     ],
-    "/jobs/j1/vertices/vw/subtasks/metrics": [],
 }
 
 

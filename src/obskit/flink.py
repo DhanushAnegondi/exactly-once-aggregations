@@ -5,7 +5,8 @@ from typing import Any
 
 import httpx
 
-WINDOW_OPERATOR = "win-agg-1m"
+# PyFlink names the chained window vertex after its assigner, not its uid
+WINDOW_VERTEX = "TumblingEventTimeWindows"
 NO_WATERMARK = -(2**63)
 CHECKPOINT_FAILURE_WINDOW = timedelta(minutes=5)
 
@@ -63,7 +64,7 @@ def checkpoint_stats(client: httpx.Client, jid: str, now: datetime) -> Checkpoin
 
 def _window_vertex(client: httpx.Client, jid: str) -> str | None:
     for vertex in _get(client, f"/jobs/{jid}")["vertices"]:
-        if WINDOW_OPERATOR in vertex["name"]:
+        if vertex["name"].startswith(WINDOW_VERTEX):
             return str(vertex["id"])
     return None
 
@@ -75,23 +76,9 @@ def watermark_lag_s(client: httpx.Client, jid: str, now: datetime) -> float | No
     marks = [
         int(m["value"])
         for m in _get(client, f"/jobs/{jid}/vertices/{vertex}/watermarks")
-        if m["id"].endswith("currentOutputWatermark")
+        if m["id"].endswith("currentInputWatermark")
     ]
     if not marks or min(marks) == NO_WATERMARK:
         return None
     return now.timestamp() - min(marks) / 1000
 
-
-def late_dropped(client: httpx.Client, jid: str) -> float | None:
-    vertex = _window_vertex(client, jid)
-    if vertex is None:
-        return None
-    path = f"/jobs/{jid}/vertices/{vertex}/subtasks/metrics"
-    ids = [
-        m["id"] for m in _get(client, path) if m["id"].endswith("numLateRecordsDropped")
-    ]
-    if not ids:
-        return None
-    return sum(
-        float(m["sum"]) for m in _get(client, path, get=",".join(ids), agg="sum")
-    )
