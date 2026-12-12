@@ -1,0 +1,47 @@
+RED before the retention fix: first full run after the memory change, 2 failed 2 passed (1062 s).
+Cause of both failures: test topics kept the broker's default time retention; fixture records are stamped 2026-01-01, so the 5-minute retention check deletes them mid-test.
+
+foreign topic test_ffffffff_trades present: True | test_ topics: ['test_b7536f85_agg_1m', 'test_b7536f85_trades', 'test_ffffffff_trades']
+failover 2: taskmanager {'id': '172.20.0.5:39925-8fd1f1', 'Metaspace': 117, 'Direct': 214}
+failover 3: taskmanager {'id': '172.20.0.5:39925-8fd1f1', 'Metaspace': 118, 'Direct': 220}
+failover 4: taskmanager {'id': '172.20.0.5:39925-8fd1f1', 'Metaspace': 118, 'Direct': 222}
+failover 6: taskmanager {'id': '172.20.0.5:39925-8fd1f1', 'Metaspace': 119, 'Direct': 222}
+failover 7: taskmanager {'id': '172.20.0.5:39925-8fd1f1', 'Metaspace': 119, 'Direct': 222}
+failover 9: taskmanager {'id': '172.20.0.5:39925-8fd1f1', 'Metaspace': 119, 'Direct': 222}
+failover 10: taskmanager {'id': '172.20.0.5:39925-8fd1f1', 'Metaspace': 120, 'Direct': 222}
+failover 12: taskmanager {'id': '172.20.0.5:39925-8fd1f1', 'Metaspace': 120, 'Direct': 222}
+failover 13: taskmanager {'id': '172.20.0.5:39925-8fd1f1', 'Metaspace': 120, 'Direct': 222}
+failover 14: taskmanager {'id': '172.20.0.5:39925-8fd1f1', 'Metaspace': 120, 'Direct': 222}
+failover 16: taskmanager {'id': '172.20.0.5:39925-8fd1f1', 'Metaspace': 120, 'Direct': 222}
+failover 17: taskmanager {'id': '172.20.0.5:39925-8fd1f1', 'Metaspace': 120, 'Direct': 222}
+failover 19: taskmanager {'id': '172.20.0.5:39925-8fd1f1', 'Metaspace': 121, 'Direct': 222}
+failover 20: taskmanager {'id': '172.20.0.5:39925-8fd1f1', 'Metaspace': 121, 'Direct': 222}
+failover 21: taskmanager {'id': '172.20.0.5:39925-8fd1f1', 'Metaspace': 121, 'Direct': 222}
+failover 23: taskmanager {'id': '172.20.0.5:39925-8fd1f1', 'Metaspace': 121, 'Direct': 222}
+E       assert 2 == 3
+E        +  where 2 = len(['{"product_id": "ETH-USD", "window_start": "2026-01-01T00:00:00Z", "trade_count": 3, "volume": "6", "notional": "601"...rice": "101", "high_price": "101", "low_price": "101", "close_price": "101", "first_trade_id": 3, "last_trade_id": 3}'])
+E        +    where ['{"product_id": "ETH-USD", "window_start": "2026-01-01T00:00:00Z", "trade_count": 3, "volume": "6", "notional": "601"...rice": "101", "high_price": "101", "low_price": "101", "close_price": "101", "first_trade_id": 3, "last_trade_id": 3}'] = consume('test_4128a93a_agg_1m', 'read_uncommitted', 3, 60)
+__________ test_taskmanager_survives_25_failovers_on_a_poison_record ___________
+    @pytest.mark.skipif(os.environ.get("STREAMAGG_FAILOVERS") != "1", reason="25 failovers on the shared taskmanager, about 5 min")
+    def test_taskmanager_survives_25_failovers_on_a_poison_record(job: tuple[dict[str, str], str]) -> None:
+                print(f"failover {seen}: taskmanager {taskmanager()}")
+E       assert 23 >= 25
+PASSED tests/flink/test_flink_job.py::test_agg_is_invisible_to_read_committed_until_its_checkpoint_completes
+PASSED tests/flink/test_flink_job.py::test_restore_after_taskmanager_kill_commits_each_fire_once
+FAILED tests/flink/test_flink_job.py::test_late_trade_refires_inside_lateness_and_goes_to_trades_late_beyond_it
+FAILED tests/flink/test_flink_job.py::test_taskmanager_survives_25_failovers_on_a_poison_record
+2 failed, 2 passed in 1062.51s (0:17:42)
+foreign topic test_ffffffff_trades present: True | test_ topics: ['test_ffffffff_trades']
+
+Broker log at the endurance stall (job stopped failing because its poison record was gone):
+kafka-1  | 2026-12-12T09:38:41.603747135Z [2026-12-12 09:38:41,603] INFO [LocalLog partition=test_49d906fe_trades-0, dir=/var/lib/kafka/data/test_49d906fe_trades-0] Rolled new log segment at offset 1 in 2 ms. (org.apache.kafka.storage.internals.log.LocalLog)
+kafka-1  | 2026-12-12T09:38:41.605020924Z [2026-12-12 09:38:41,604] INFO [ProducerStateManager partition=test_49d906fe_trades-0] Wrote producer snapshot at offset 1 with 1 producer ids in 0 ms. (org.apache.kafka.storage.internals.log.ProducerStateManager)
+kafka-1  | 2026-12-12T09:38:41.605277364Z [2026-12-12 09:38:41,605] INFO [UnifiedLog partition=test_49d906fe_trades-0, dir=/var/lib/kafka/data] Incremented log start offset to 1 due to segment deletion (org.apache.kafka.storage.internals.log.UnifiedLog)
+kafka-1  | 2026-12-12T09:38:41.605329203Z [2026-12-12 09:38:41,605] INFO [UnifiedLog partition=test_49d906fe_trades-0, dir=/var/lib/kafka/data] Deleting segment LogSegment(baseOffset=0, size=241, lastModifiedTime=1797068155686, largestRecordTimestamp=176722561
+
+Second repro (scratch failovers.py, 36 failovers, memory flat, stall at 10:08:42): consumer reset to offset 1 after the segment holding offset 0 was deleted:
+Resetting offset for partition fo_97ba8236_trades-0 to position FetchPosition{offset=1
+failover 12: taskmanager {'id': '172.20.0.5:42661-48a4fd', 'Metaspace': 92, 'Direct': 200}
+failover 24: taskmanager {'id': '172.20.0.5:42661-48a4fd', 'Metaspace': 93, 'Direct': 200}
+failover 36: taskmanager {'id': '172.20.0.5:42661-48a4fd', 'Metaspace': 94, 'Direct': 200}
+STALL after failover 36; thread dump in /tmp/claude-1000/-home-user-Downloads-Vertical/ca2d47e3-e5f3-4261-b498-a9a04b6a84a1/scratchpad/etl-m14/stall-dump.txt

@@ -17,7 +17,14 @@ from confluent_kafka import (
     Producer,
     TopicPartition,
 )
-from confluent_kafka.admin import AdminClient, OffsetSpec
+from confluent_kafka.admin import (
+    AdminClient,
+    AlterConfigOpType,
+    ConfigEntry,
+    ConfigResource,
+    OffsetSpec,
+    ResourceType,
+)
 
 from streamagg.trade import Agg, Trade, parse_agg, serialize_trade, timestamp_ms
 
@@ -89,13 +96,38 @@ def compose(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["docker", "compose", *args], cwd=ROOT, capture_output=True, text=True, check=False)
 
 
-def checkpoint(job_id: str) -> None:
-    httpx.post(f"{REST}/jobs/{job_id}/checkpoints", json={}).raise_for_status()
+def checkpoint(job_id: str) -> int:
+    trigger = httpx.post(f"{REST}/jobs/{job_id}/checkpoints", json={}).raise_for_status().json()["request-id"]
+    deadline = time.monotonic() + 60
+    while (status := httpx.get(f"{REST}/jobs/{job_id}/checkpoints/{trigger}").json())["status"]["id"] != "COMPLETED":
+        assert time.monotonic() < deadline, f"checkpoint not COMPLETED in 60 s: {status}"
+        time.sleep(0.5)
+    assert "failure-cause" not in status["operation"], status
+    return status["operation"]["checkpointId"]
+
+
+def job_metric(job_id: str, name: str) -> int:
+    found = httpx.get(f"{REST}/jobs/{job_id}/metrics", params={"get": name}).json()
+    return int(found[0]["value"]) if found else 0
+
+
+def taskmanager() -> dict:
+    [tm] = httpx.get(f"{REST}/taskmanagers").json()["taskmanagers"]
+    names = "Status.JVM.Memory.Direct.MemoryUsed,Status.JVM.Memory.Metaspace.Used"
+    metrics = httpx.get(f"{REST}/taskmanagers/{tm['id']}/metrics", params={"get": names}).json()
+    return {"id": tm["id"]} | {m["id"].split(".")[-2]: int(m["value"]) // 2**20 for m in metrics}
 
 
 @pytest.fixture
 def job(kafka_topics: Callable[..., dict[str, str]]) -> Iterator[tuple[dict[str, str], str]]:
     topics = kafka_topics(["trades", "trades_late", "agg_1m"])
+    keep = [ConfigEntry("retention.ms", "-1", incremental_operation=AlterConfigOpType.SET)]
+    admin = AdminClient({"bootstrap.servers": BOOTSTRAP})
+    altered = admin.incremental_alter_configs(
+        [ConfigResource(ResourceType.TOPIC, t, incremental_configs=keep) for t in topics.values()]
+    )
+    for future in altered.values():
+        future.result()
     prefix = topics["trades"].removesuffix("trades")
     run = compose(
         "exec", "-T", "-e", "KAFKA_BOOTSTRAP=kafka:19092", "-e", "CHECKPOINT_INTERVAL_MS=3600000",
@@ -151,7 +183,7 @@ def test_restore_after_taskmanager_kill_commits_each_fire_once(job: tuple[dict[s
     topics, job_id = job
     produce(topics["trades"], [T1, T2, T3])
     assert len(consume(topics["agg_1m"], "read_uncommitted", 1, 120)) == 1
-    checkpoint(job_id)
+    before_kill = checkpoint(job_id)
     assert len(consume(topics["agg_1m"], "read_committed", 1, 60)) == 1
     produce(topics["trades"], [T4_IN_LATENESS])
     assert len(consume(topics["agg_1m"], "read_uncommitted", 2, 60)) == 2
@@ -162,5 +194,30 @@ def test_restore_after_taskmanager_kill_commits_each_fire_once(job: tuple[dict[s
     assert len(consume(topics["agg_1m"], "read_uncommitted", 4, 180)) == 4
     checkpoint(job_id)
     aggs = [parse_agg(v) for v in consume(topics["agg_1m"], "read_committed", 4, 30)]
+    restored = httpx.get(f"{REST}/jobs/{job_id}/checkpoints").json()["latest"]["restored"]
 
     assert aggs == [FIRE_00_A, FIRE_00_B, FIRE_01]
+    assert restored and restored["id"] == before_kill
+
+
+@pytest.mark.skipif(os.environ.get("STREAMAGG_FAILOVERS") != "1", reason="25 failovers on the shared taskmanager, about 5 min")
+def test_taskmanager_survives_25_failovers_on_a_poison_record(job: tuple[dict[str, str], str]) -> None:
+    topics, job_id = job
+    tm_before = taskmanager()
+    producer = Producer({"bootstrap.servers": BOOTSTRAP, "acks": "all", "enable.idempotence": True})
+    producer.produce(topics["trades"], value=serialize_trade(T1), timestamp=timestamp_ms(T1) + 1)
+    assert producer.flush(30) == 0
+
+    seen = 0
+    deadline = time.monotonic() + 900
+    while seen < 25 and time.monotonic() < deadline:
+        if (restarts := job_metric(job_id, "numRestarts")) > seen:
+            seen = restarts
+            print(f"failover {seen}: taskmanager {taskmanager()}")
+        time.sleep(2)
+    tm_after = taskmanager()
+    causes = httpx.get(f"{REST}/jobs/{job_id}/exceptions").json()["exceptionHistory"]["entries"]
+
+    assert seen >= 25
+    assert tm_after["id"] == tm_before["id"]
+    assert causes and all("record timestamp" in c["stacktrace"] for c in causes), {c["exceptionName"] for c in causes}

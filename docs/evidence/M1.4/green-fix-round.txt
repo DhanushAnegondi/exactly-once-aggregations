@@ -1,0 +1,30 @@
+foreign topic test_ffffffff_trades present: True | test_ topics: ['test_ffffffff_trades']
+$ STREAMAGG_TM_KILL=1 STREAMAGG_FAILOVERS=1 uv run pytest tests/flink -q -s -rA
+failover 2: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 117, 'Direct': 211}
+failover 3: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 118, 'Direct': 217}
+failover 4: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 118, 'Direct': 222}
+failover 6: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 119, 'Direct': 222}
+failover 7: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 119, 'Direct': 222}
+failover 9: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 119, 'Direct': 221}
+failover 10: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 120, 'Direct': 222}
+failover 11: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 120, 'Direct': 222}
+failover 13: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 120, 'Direct': 222}
+failover 14: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 120, 'Direct': 222}
+failover 16: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 121, 'Direct': 222}
+failover 17: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 121, 'Direct': 222}
+failover 19: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 121, 'Direct': 222}
+failover 20: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 121, 'Direct': 222}
+failover 21: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 121, 'Direct': 222}
+failover 23: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 121, 'Direct': 222}
+failover 24: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 121, 'Direct': 222}
+failover 26: taskmanager {'id': '172.20.0.5:33335-2f83fb', 'Metaspace': 121, 'Direct': 222}
+.
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/flink/test_flink_job.py::test_agg_is_invisible_to_read_committed_until_its_checkpoint_completes
+PASSED tests/flink/test_flink_job.py::test_late_trade_refires_inside_lateness_and_goes_to_trades_late_beyond_it
+PASSED tests/flink/test_flink_job.py::test_restore_after_taskmanager_kill_commits_each_fire_once
+PASSED tests/flink/test_flink_job.py::test_taskmanager_survives_25_failovers_on_a_poison_record
+4 passed in 327.47s (0:05:27)
+pytest exit 0
+foreign topic test_ffffffff_trades present: True | test_ topics: ['test_ffffffff_trades']

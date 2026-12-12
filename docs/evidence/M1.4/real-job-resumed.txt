@@ -1,0 +1,8 @@
+Real job resumed 2026-12-12 from the stop-with-savepoint of cbccc865 (real-job-stop-savepoint.txt):
+$ make job CHECKPOINT=file:///flink/savepoints/savepoint-cbccc8-ad549a4ace97  -> JobID 9ed54f74b34583265eb1f1b77266393a
+$ curl -s localhost:8081/jobs/overview
+9ed54f74b34583265eb1f1b77266393a streamagg RUNNING
+$ curl -s localhost:8081/jobs/9ed54f74b34583265eb1f1b77266393a/checkpoints
+counts {'restored': 1, 'total': 2, 'in_progress': 0, 'completed': 1, 'failed': 1}
+restored {'id': 28, 'is_savepoint': True, 'external_path': 'file:/flink/savepoints/savepoint-cbccc8-ad549a4ace97'}
+latest completed {'id': 29, 'status': 'COMPLETED', 'external_path': 'file:/flink/checkpoints/9ed54f74b34583265eb1f1b77266393a/chk-29'}

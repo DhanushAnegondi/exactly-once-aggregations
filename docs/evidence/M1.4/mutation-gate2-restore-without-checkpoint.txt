@@ -1,0 +1,43 @@
+Mutant: gate 2 replaces the TM kill (failover restore from the pre-kill checkpoint) with cancel + resubmit of the same job on the same topics without -s (restore without checkpoint).
+First run of this mutant, before the restored-checkpoint assertion, PASSED (1 passed in 51.24 s): a fresh replay batched T1..T5 and produced the same committed fires. Gate 2 now also asserts the restored checkpoint id.
+$ STREAMAGG_TM_KILL=1 uv run pytest tests/flink -q -s -k restore
+MUTANT: cancelled and resubmitted without -s as f107d916a43c1e6dfcbd1c423d744736
+F
+=================================== FAILURES ===================================
+__________ test_restore_after_taskmanager_kill_commits_each_fire_once __________
+
+job = ({'trades': 'test_77482d74_trades', 'trades_late': 'test_77482d74_trades_late', 'agg_1m': 'test_77482d74_agg_1m'}, 'efbd92afaa158fedf14c5fb8f78648f3')
+
+    @pytest.mark.skipif(os.environ.get("STREAMAGG_TM_KILL") != "1", reason="kills the shared taskmanager")
+    def test_restore_after_taskmanager_kill_commits_each_fire_once(job: tuple[dict[str, str], str]) -> None:
+        topics, job_id = job
+        produce(topics["trades"], [T1, T2, T3])
+        assert len(consume(topics["agg_1m"], "read_uncommitted", 1, 120)) == 1
+        before_kill = checkpoint(job_id)
+        assert len(consume(topics["agg_1m"], "read_committed", 1, 60)) == 1
+        produce(topics["trades"], [T4_IN_LATENESS])
+        assert len(consume(topics["agg_1m"], "read_uncommitted", 2, 60)) == 2
+    
+        httpx.patch(f"{REST}/jobs/{job_id}", params={"mode": "cancel"}).raise_for_status()
+        prefix = topics["trades"].removesuffix("trades")
+        run = compose("exec", "-T", "-e", "KAFKA_BOOTSTRAP=kafka:19092", "-e", "CHECKPOINT_INTERVAL_MS=3600000",
+            "jobmanager", "flink", "run", "--detached",
+            "-D", "execution.checkpointing.dir=file:///flink/test-checkpoints",
+            "--python", "/opt/streamagg/src/streamagg/flink_job.py", "--pyFiles", "/opt/streamagg/src", prefix)
+        job_id = re.search(r"JobID ([0-9a-f]{32})", run.stdout).group(1)
+        print("MUTANT: cancelled and resubmitted without -s as", job_id)
+        produce(topics["trades"], [T5])
+        assert len(consume(topics["agg_1m"], "read_uncommitted", 4, 180)) == 4
+        checkpoint(job_id)
+        aggs = [parse_agg(v) for v in consume(topics["agg_1m"], "read_committed", 4, 30)]
+        restored = httpx.get(f"{REST}/jobs/{job_id}/checkpoints").json()["latest"]["restored"]
+    
+        assert aggs == [FIRE_00_A, FIRE_00_B, FIRE_01]
+>       assert restored and restored["id"] == before_kill
+E       assert (None)
+
+tests/flink/test_flink_job.py:206: AssertionError
+=========================== short test summary info ============================
+FAILED tests/flink/test_flink_job.py::test_restore_after_taskmanager_kill_commits_each_fire_once
+1 failed, 3 deselected in 50.35s
+exit 1

@@ -1,0 +1,9 @@
+WARNING: Unknown module: jdk.compiler specified to --add-exports
+WARNING: Unknown module: jdk.compiler specified to --add-exports
+WARNING: Unknown module: jdk.compiler specified to --add-exports
+WARNING: Unknown module: jdk.compiler specified to --add-exports
+WARNING: Unknown module: jdk.compiler specified to --add-exports
+Suspending job "cbccc86569760750209492f8ab272591" with a CANONICAL savepoint.
+Triggering stop-with-savepoint for job cbccc86569760750209492f8ab272591.
+Waiting for response...
+Savepoint completed. Path: file:/flink/savepoints/savepoint-cbccc8-ad549a4ace97

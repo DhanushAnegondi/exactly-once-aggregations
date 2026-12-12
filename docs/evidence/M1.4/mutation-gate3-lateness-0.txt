@@ -1,0 +1,25 @@
+$ sed -i "s/^ALLOWED_LATENESS_MS = 600_000$/ALLOWED_LATENESS_MS = 0/" src/streamagg/flink_job.py
+$ uv run pytest tests/flink -q -k late_trade
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__ test_late_trade_refires_inside_lateness_and_goes_to_trades_late_beyond_it ___
+
+job = ({'trades': 'test_5586ee07_trades', 'trades_late': 'test_5586ee07_trades_late', 'agg_1m': 'test_5586ee07_agg_1m'}, '3d7a73b2d963d0e966d4197f5cd0668f')
+
+    def test_late_trade_refires_inside_lateness_and_goes_to_trades_late_beyond_it(job: tuple[dict[str, str], str]) -> None:
+        topics, job_id = job
+        produce(topics["trades"], [T1, T2, T3])
+        assert len(consume(topics["agg_1m"], "read_uncommitted", 1, 120)) == 1
+        produce(topics["trades"], [T4_IN_LATENESS])
+>       assert len(consume(topics["agg_1m"], "read_uncommitted", 2, 60)) == 2
+E       assert 1 == 2
+E        +  where 1 = len(['{"product_id": "ETH-USD", "window_start": "2026-01-01T00:00:00Z", "trade_count": 2, "volume": "3", "notional": "304"...rice": "100", "high_price": "102", "low_price": "100", "close_price": "102", "first_trade_id": 1, "last_trade_id": 2}'])
+E        +    where ['{"product_id": "ETH-USD", "window_start": "2026-01-01T00:00:00Z", "trade_count": 2, "volume": "3", "notional": "304"...rice": "100", "high_price": "102", "low_price": "100", "close_price": "102", "first_trade_id": 1, "last_trade_id": 2}'] = consume('test_5586ee07_agg_1m', 'read_uncommitted', 2, 60)
+
+tests/flink/test_flink_job.py:166: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+----------------------------- Captured stderr call -----------------------------
+=========================== short test summary info ============================
+FAILED tests/flink/test_flink_job.py::test_late_trade_refires_inside_lateness_and_goes_to_trades_late_beyond_it
+1 failed, 3 deselected in 69.50s (0:01:09)
+exit 1
