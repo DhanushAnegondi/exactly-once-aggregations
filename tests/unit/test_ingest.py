@@ -276,6 +276,24 @@ def test_failed_commit_raises_and_captures_nothing(tmp_path: Path) -> None:
     assert not capture.exists()
 
 
+def test_a_batch_over_the_transaction_cap_commits_in_chunks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ingest, "TXN_MAX", 2)
+    producer = FakeProducer()
+    batch = [trade("BTC-USD", i, "rest") for i in (1, 2, 3)]
+    ingest.commit(producer, "t", list(batch), tmp_path / "c.jsonl.gz")
+    assert [c[0] for c in producer.calls] == [
+        "begin",
+        "produce",
+        "produce",
+        "commit",
+        "begin",
+        "produce",
+        "commit",
+    ]
+
+
 def test_replay_schedule_holds_a_product_back_in_event_time() -> None:
     btc1 = trade("BTC-USD", 1, "ws", T0)
     doge = trade("DOGE-USD", 7, "ws", T0 + timedelta(seconds=0.1))

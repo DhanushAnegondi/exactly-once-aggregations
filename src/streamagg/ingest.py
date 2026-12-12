@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from functools import partial
-from itertools import groupby
+from itertools import batched, groupby
 from pathlib import Path
 from time import monotonic, sleep
 from typing import Any
@@ -37,6 +37,7 @@ from streamagg.trade import (
 TOPIC = "trades"
 TRANSACTIONAL_ID = "streamagg-ingest"
 BATCH_S = 0.25
+TXN_MAX = 50_000
 FILL_ATTEMPTS = 5
 FILL_RETRY_S = 1.0
 REST_PAGE = 1000
@@ -178,19 +179,20 @@ def fetch(
 def commit(
     producer: Producer, topic: str, batch: list[Trade], capture: Path | None
 ) -> None:
-    producer.begin_transaction()
-    for t in batch:
-        producer.produce(
-            topic,
-            key=t.product_id,
-            value=serialize_trade(t),
-            partition=PRODUCT_PARTITION[t.product_id],
-            timestamp=timestamp_ms(t),
-        )
-    producer.commit_transaction()
-    if capture is not None:
-        with gzip.open(capture, "at") as f:
-            f.writelines(serialize_trade(t) + "\n" for t in batch)
+    for chunk in batched(batch, TXN_MAX):
+        producer.begin_transaction()
+        for t in chunk:
+            producer.produce(
+                topic,
+                key=t.product_id,
+                value=serialize_trade(t),
+                partition=PRODUCT_PARTITION[t.product_id],
+                timestamp=timestamp_ms(t),
+            )
+        producer.commit_transaction()
+        if capture is not None:
+            with gzip.open(capture, "at") as f:
+                f.writelines(serialize_trade(t) + "\n" for t in chunk)
     batch.clear()
 
 
