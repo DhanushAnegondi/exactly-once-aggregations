@@ -1,0 +1,19 @@
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+__________ test_slice_from_a_chosen_start_skips_the_refill_before_it ___________
+
+tmp_path = PosixPath('/tmp/pytest-of-user/pytest-623/test_slice_from_a_chosen_start0')
+
+    def test_slice_from_a_chosen_start_skips_the_refill_before_it(tmp_path):
+        start = datetime(2026, 12, 12, 10, 0, 20, tzinfo=UTC)
+>       assert [t.trade_id for t in chaos.slice_trades(TRADES, minutes=1, start=start)] == [2, 3, 4]
+E       assert [1, 2, 3, 4, 7] == [2, 3, 4]
+E         
+E         At index 0 diff: 1 != 2
+E         Left contains 2 more items, first extra item: 4
+E         Use -v to get more diff
+
+tests/unit/test_chaos.py:171: AssertionError
+=========================== short test summary info ============================
+FAILED tests/unit/test_chaos.py::test_slice_from_a_chosen_start_skips_the_refill_before_it
+1 failed, 1 passed, 46 deselected in 0.10s

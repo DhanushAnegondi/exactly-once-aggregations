@@ -166,6 +166,17 @@ def test_slice_keeps_only_trades_inside_the_first_minutes_of_the_capture():
     assert chaos.slice_trades(TRADES, minutes=2) == TRADES
 
 
+def test_slice_from_a_chosen_start_skips_the_refill_before_it(tmp_path):
+    start = datetime(2026, 12, 12, 10, 0, 20, tzinfo=UTC)
+    assert [t.trade_id for t in chaos.slice_trades(TRADES, minutes=1, start=start)] == [2, 3, 4]
+    capture = tmp_path / "cap.jsonl.gz"
+    with gzip.open(capture, "wt") as f:
+        f.writelines(serialize_trade(t) + "\n" for t in TRADES)
+    assert chaos.main(["slice", "--minutes", "0.5", "--start", "2026-12-12T10:00:20Z", str(capture)]) == 0
+    out = next(tmp_path.glob("cap-from*.jsonl.gz"))
+    assert [t.trade_id for t in chaos.read_capture(out)] == [2]
+
+
 def test_p99_is_the_nearest_rank_value():
     assert chaos.p99(range(1, 101)) == 99
     assert chaos.p99(range(1, 11)) == 10

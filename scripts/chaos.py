@@ -313,15 +313,17 @@ def finish(run: Run, trades: list[Trade], with_spark: bool = True) -> int:
     return int(not report.ok or not windows or conflicts != 0 or any(spark.values()))
 
 
-def slice_trades(trades: list[Trade], minutes: float) -> list[Trade]:
-    end = min(t.time for t in trades) + timedelta(minutes=minutes)
-    return [t for t in trades if t.time < end]
+def slice_trades(trades: list[Trade], minutes: float, start: datetime | None = None) -> list[Trade]:
+    start = start or min(t.time for t in trades)
+    end = start + timedelta(minutes=minutes)
+    return [t for t in trades if start <= t.time < end]
 
 
-def write_slice(file: Path, minutes: float) -> Path:
-    out = file.with_name(f"{file.name.removesuffix('.jsonl.gz')}-first{minutes:g}m.jsonl.gz")
+def write_slice(file: Path, minutes: float, start: datetime | None = None) -> Path:
+    where = f"from{start:%Y%m%dT%H%M%SZ}" if start else "first"
+    out = file.with_name(f"{file.name.removesuffix('.jsonl.gz')}-{where}{minutes:g}m.jsonl.gz")
     with gzip.open(out, "wt") as f:
-        f.writelines(serialize_trade(t) + "\n" for t in slice_trades(read_capture(file), minutes))
+        f.writelines(serialize_trade(t) + "\n" for t in slice_trades(read_capture(file), minutes, start))
     return out
 
 
@@ -371,6 +373,7 @@ def main(argv: list[str] | None = None) -> int:
     latency_args = modes.add_parser("latency")
     slice_args = modes.add_parser("slice")
     slice_args.add_argument("--minutes", type=float, required=True)
+    slice_args.add_argument("--start", type=datetime.fromisoformat, help="event-time start, ISO 8601 with zone; default the first trade")
     for p in (replay_args, chaos_args, verify_args, latency_args, slice_args):
         p.add_argument("file", type=Path)
     chaos_args.add_argument("--n", type=int, default=20)
@@ -387,7 +390,7 @@ def main(argv: list[str] | None = None) -> int:
             reset(sh, client, args.interval_ms)
         return 0
     if args.mode == "slice":
-        print(write_slice(args.file, args.minutes))
+        print(write_slice(args.file, args.minutes, args.start))
         return 0
     if args.mode == "replay":
         return start_replay(args.file, {}).wait()
