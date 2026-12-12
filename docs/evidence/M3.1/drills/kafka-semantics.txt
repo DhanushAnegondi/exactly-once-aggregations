@@ -1,0 +1,6 @@
+$ uv run pytest tests/integration/test_kafka_semantics.py -v   (real broker apache/kafka:4.4.0)
+tests/integration/test_kafka_semantics.py::test_a_new_producer_with_the_same_transactional_id_fences_the_zombie PASSED [ 50%]
+tests/integration/test_kafka_semantics.py::test_the_broker_aborts_a_transaction_left_open_past_its_timeout PASSED [100%]
+============================== 2 passed in 27.90s ==============================
+
+Mutants (lead, 2026-12-12): sleep(15)->sleep(0) in the timeout test: 1 failed (killed). Successor without init_transactions (plain producer): fencing test 1 failed (killed).
