@@ -1,0 +1,52 @@
+{
+  "kafka": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/apache-kafka-light.svg",
+    "file": "kafka.svg",
+    "bytes": 6992,
+    "dark_file": "kafka_dark.svg",
+    "dark_url": "https://svgl.app/library/apache-kafka-dark.svg"
+  },
+  "flink": {
+    "source": "gilbarbara",
+    "url": "https://cdn.jsdelivr.net/gh/gilbarbara/logos/logos/apache-flink-icon.svg",
+    "file": "flink.svg",
+    "bytes": 129901
+  },
+  "postgres": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/postgresql.svg",
+    "file": "postgres.svg",
+    "bytes": 3944
+  },
+  "spark": {
+    "source": "gilbarbara",
+    "url": "https://cdn.jsdelivr.net/gh/gilbarbara/logos/logos/apache-spark.svg",
+    "file": "spark.svg",
+    "bytes": 13080
+  },
+  "python": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/python.svg",
+    "file": "python.svg",
+    "bytes": 1126
+  },
+  "docker": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/docker.svg",
+    "file": "docker.svg",
+    "bytes": 1488
+  },
+  "gha": {
+    "source": "gilbarbara",
+    "url": "https://cdn.jsdelivr.net/gh/gilbarbara/logos/logos/github-actions.svg",
+    "file": "gha.svg",
+    "bytes": 6915
+  },
+  "coinbase": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/coinbase.svg",
+    "file": "coinbase.svg",
+    "bytes": 1255
+  }
+}

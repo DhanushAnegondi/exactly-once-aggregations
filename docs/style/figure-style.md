@@ -32,3 +32,12 @@ Local reference images (not committed, third-party): `docs/style/ref/*.png`. Ope
 - Every label states a real name from the code (`stage.weather_hourly`, `ops.partition_hash`, `WeatherJob.run`).
 - Every number comes from a captured run file; cite it in the figure's caption source line.
 - Render to PNG at 2x and look at it before handing off. Light theme only.
+
+## Decisions (M4.1)
+- Font: Inter 4.1, embedded from `docs/style/fonts/` (rsms/inter official release, OFL); JetBrains Mono for code only.
+- Black chips are tabs attached under a core box, never floating notes or lists; mustard cards for file/table lists.
+- Cream only for external actors; no cream note boxes; no mono for prose; red only as small chips.
+- Labels about 5 words, >= 20 px (code >= 18 px) on the 1456 px canvas; longer text goes to `docs/figures/CAPTIONS.md`.
+- A label that crosses a dashed lifeline gets a white halo (`halo=True`).
+- Sources: `docs/figures/src/` (`python3 g_<fig>.py`, then `uv run --with playwright python docs/figures/src/render.py`).
+- The stack-diagram skill supplies official logos (`src/icons/`); its graph-paper template is not used (D-009).
