@@ -37,7 +37,19 @@ def test_serve_csv_parses_into_the_row_that_was_inserted_whatever_the_session_zo
     conn.execute("set timezone = 'Asia/Kolkata'")
     start = datetime(2026, 12, 12, 10, 0, tzinfo=UTC)
     assert chaos.parse_serve_csv(copy_text(conn, chaos.SERVE_SQL)) == {
-        ("BTC-USD", start): Agg("BTC-USD", start, 3, Decimal("6.5"), Decimal("580.25"), Decimal(100), Decimal(110), Decimal(90), Decimal(90), 1, 3)
+        ("BTC-USD", start): Agg(
+            "BTC-USD",
+            start,
+            3,
+            Decimal("6.5"),
+            Decimal("580.25"),
+            Decimal(100),
+            Decimal(110),
+            Decimal(90),
+            Decimal(90),
+            1,
+            3,
+        )
     }
 
 
@@ -50,10 +62,10 @@ def test_latency_rows_give_first_seen_minus_window_end(conn):
 def test_reset_sql_empties_serve_and_ops_data_keeps_the_schema_and_rewinds_the_offset(conn):
     conn.execute(INSERT_WINDOW)
     conn.execute("insert into ops.metric (name, observed_at, value) values ('x', now(), 1)")
-    conn.execute("insert into ops.alert (raised_at, name, state, severity, message) values (now(), 'x', 'firing', 'page', 'm')")
     conn.execute(
-        "insert into ops.recon_run values ('r', '2026-12-12', '{}', 1, 1, 0, 0, now())"
+        "insert into ops.alert (raised_at, name, state, severity, message) values (now(), 'x', 'firing', 'page', 'm')"
     )
+    conn.execute("insert into ops.recon_run values ('r', '2026-12-12', '{}', 1, 1, 0, 0, now())")
     conn.execute(
         "insert into ops.recon_diff (run_id, product_id, window_start, kind)"
         " values ('r', 'BTC-USD', '2026-12-12 10:00:00+00', 'missing_in_stream')"
@@ -65,7 +77,9 @@ def test_reset_sql_empties_serve_and_ops_data_keeps_the_schema_and_rewinds_the_o
         for table in ("serve.agg_1m", "ops.metric", "ops.alert", "ops.recon_diff", "ops.recon_run")
     ]
     assert counts == [0, 0, 0, 0, 0]
-    assert conn.execute("select topic, partition, next_offset from ops.consumer_offset").fetchall() == [("agg_1m", 0, 0)]
+    assert conn.execute("select topic, partition, next_offset from ops.consumer_offset").fetchall() == [
+        ("agg_1m", 0, 0)
+    ]
 
 
 def test_progress_csv_changes_when_a_window_count_changes(conn):

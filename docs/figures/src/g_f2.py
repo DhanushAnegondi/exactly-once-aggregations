@@ -1,19 +1,36 @@
 from lib import *
 
-f = Fig("fig-2-checkpoint-2pc", "Checkpoint barrier and two-phase commit",
-        "The sink transaction is open since checkpoint N-1; the barrier flushes and pre-commits it; records become visible to read_committed only after checkpoint complete.", 1456, 1280)
+f = Fig(
+    "fig-2-checkpoint-2pc",
+    "Checkpoint barrier and two-phase commit",
+    "The sink transaction is open since checkpoint N-1; the barrier flushes and pre-commits it; records become visible to read_committed only after checkpoint complete.",
+    1456,
+    1280,
+)
 f.heading("Checkpoint barrier and two-phase commit", "(one checkpoint = one commit unit, every 30 s)")
 X = [120, 358, 596, 834, 1072, 1310]
-names = [("JobManager", CREAM, "flink"), ("KafkaSource", LAV, None), ("window operator", LAV, None),
-         ("KafkaSink", LAV, None), ("agg_1m", LAV, "kafka"), ("serve", "#fff", "python")]
+names = [
+    ("JobManager", CREAM, "flink"),
+    ("KafkaSource", LAV, None),
+    ("window operator", LAV, None),
+    ("KafkaSink", LAV, None),
+    ("agg_1m", LAV, "kafka"),
+    ("serve", "#fff", "python"),
+]
 for x in X:
     f.line([(x, 210), (x, 1200)], 2, "6,8")
+
+
 def msg(a, b, y, s):
     d = 8 if X[b] > X[a] else -8
     f.arrow([(X[a] + d, y), (X[b] - d, y)])
     f.lab((X[a] + X[b]) / 2, y - 14, s, halo=True)
+
+
 def note(i, y, s):
     f.lab(X[i] + 14, y, s, "start")
+
+
 msg(3, 4, 270, "txn open since N-1")
 f.chip(X[4] + 14, 292, "invisible to read_committed", 330)
 msg(0, 1, 380, "trigger checkpoint N")

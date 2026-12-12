@@ -5,8 +5,14 @@ import sys
 from confluent_kafka import Consumer, TopicPartition
 
 lo, hi = sys.argv[1], sys.argv[2]
-c = Consumer({"bootstrap.servers": "127.0.0.1:9092", "group.id": "kafka-src-count", "isolation.level": "read_committed",
-              "enable.auto.commit": False})
+c = Consumer(
+    {
+        "bootstrap.servers": "127.0.0.1:9092",
+        "group.id": "kafka-src-count",
+        "isolation.level": "read_committed",
+        "enable.auto.commit": False,
+    }
+)
 counts, ids = collections.Counter(), collections.defaultdict(list)
 for p in range(6):
     _, end = c.get_watermark_offsets(TopicPartition("trades", p))

@@ -14,8 +14,7 @@ COLUMNS = (
 )
 INSERT = f"insert into serve.agg_1m ({COLUMNS}) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
 UPSERT = (
-    INSERT
-    + " on conflict (product_id, window_start) do update set trade_count = excluded.trade_count,"
+    INSERT + " on conflict (product_id, window_start) do update set trade_count = excluded.trade_count,"
     " volume = excluded.volume, notional = excluded.notional, open_price = excluded.open_price,"
     " high_price = excluded.high_price, low_price = excluded.low_price, close_price = excluded.close_price,"
     " first_trade_id = excluded.first_trade_id, last_trade_id = excluded.last_trade_id,"
@@ -24,10 +23,34 @@ UPSERT = (
 )
 
 
-def row(product="BTC-USD", start=T0, count=2, volume="1", notional="100", o="50", h="60", low="40", c="55",
-        first=1, last=2, source="stream") -> tuple:
-    return (product, start, count, Decimal(volume), Decimal(notional), Decimal(o), Decimal(h), Decimal(low),
-            Decimal(c), first, last, source)
+def row(
+    product="BTC-USD",
+    start=T0,
+    count=2,
+    volume="1",
+    notional="100",
+    o="50",
+    h="60",
+    low="40",
+    c="55",
+    first=1,
+    last=2,
+    source="stream",
+) -> tuple:
+    return (
+        product,
+        start,
+        count,
+        Decimal(volume),
+        Decimal(notional),
+        Decimal(o),
+        Decimal(h),
+        Decimal(low),
+        Decimal(c),
+        first,
+        last,
+        source,
+    )
 
 
 @pytest.fixture
@@ -43,13 +66,21 @@ def test_tables_and_views_exist(conn):
         " where table_schema in ('serve', 'ops') order by 1"
     ).fetchall()
     assert [r[0] for r in found] == [
-        "ops.alert", "ops.consumer_offset", "ops.metric", "ops.recon_diff", "ops.recon_run",
-        "serve.agg_1d", "serve.agg_1h", "serve.agg_1m",
+        "ops.alert",
+        "ops.consumer_offset",
+        "ops.metric",
+        "ops.recon_diff",
+        "ops.recon_run",
+        "serve.agg_1d",
+        "serve.agg_1h",
+        "serve.agg_1m",
     ]
 
 
 def test_consumer_offset_seeded_for_agg_1m_partition_0(conn):
-    assert conn.execute("select topic, partition, next_offset from ops.consumer_offset").fetchall() == [("agg_1m", 0, 0)]
+    assert conn.execute("select topic, partition, next_offset from ops.consumer_offset").fetchall() == [
+        ("agg_1m", 0, 0)
+    ]
 
 
 def test_guarded_upsert_keeps_higher_trade_count(conn):
@@ -126,8 +157,11 @@ def test_alert_checks_and_identity_is_generated_always(conn):
         conn.execute(insert, (T0, "firing", "fatal"))
     conn.rollback()
     with pytest.raises(psycopg.errors.GeneratedAlways):
-        conn.execute("insert into ops.alert (alert_id, raised_at, name, state, severity, message)"
-                     " values (1, %s, 'n', 'firing', 'warn', 'm')", (T0,))
+        conn.execute(
+            "insert into ops.alert (alert_id, raised_at, name, state, severity, message)"
+            " values (1, %s, 'n', 'firing', 'warn', 'm')",
+            (T0,),
+        )
 
 
 def test_metric_labels_default_to_empty_object(conn):
@@ -137,13 +171,27 @@ def test_metric_labels_default_to_empty_object(conn):
 
 def test_hour_view_folds_minutes_by_trade_id(conn):
     conn.execute(INSERT, row(count=2, volume="1", notional="100", o="50", h="60", low="40", c="55", first=1, last=2))
-    conn.execute(INSERT, row(start=datetime(2026, 12, 12, 10, 1, tzinfo=UTC), count=3, volume="2", notional="220",
-                             o="56", h="70", low="54", c="65", first=3, last=5))
+    conn.execute(
+        INSERT,
+        row(
+            start=datetime(2026, 12, 12, 10, 1, tzinfo=UTC),
+            count=3,
+            volume="2",
+            notional="220",
+            o="56",
+            h="70",
+            low="54",
+            c="65",
+            first=3,
+            last=5,
+        ),
+    )
     conn.execute(INSERT, row(start=datetime(2026, 12, 12, 11, 0, tzinfo=UTC), first=6, last=7))
-    hours = conn.execute("select hour_start, trade_count, volume, notional, open_price, high_price, low_price,"
-                         " close_price, first_trade_id, last_trade_id from serve.agg_1h order by hour_start").fetchall()
-    assert hours[0] == (T0, 5, Decimal(3), Decimal(320), Decimal(50), Decimal(70), Decimal(40),
-                        Decimal(65), 1, 5)
+    hours = conn.execute(
+        "select hour_start, trade_count, volume, notional, open_price, high_price, low_price,"
+        " close_price, first_trade_id, last_trade_id from serve.agg_1h order by hour_start"
+    ).fetchall()
+    assert hours[0] == (T0, 5, Decimal(3), Decimal(320), Decimal(50), Decimal(70), Decimal(40), Decimal(65), 1, 5)
     assert len(hours) == 2
 
 

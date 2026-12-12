@@ -32,9 +32,7 @@ def test_metric_write_is_idempotent_and_prune_keeps_the_last_fourteen_days(
     store.add_metric("serve_lag_s", {"topic": "agg_1m"}, T0, 1.5)
     store.add_metric("serve_lag_s", {"topic": "agg_1m"}, T0 - timedelta(days=15), 9.0)
     assert store.prune_metrics(T0 - timedelta(days=14)) == 1
-    rows = conn.execute(
-        "select name, labels, observed_at, value from ops.metric"
-    ).fetchall()
+    rows = conn.execute("select name, labels, observed_at, value from ops.metric").fetchall()
     assert rows == [("serve_lag_s", {"topic": "agg_1m"}, T0, 1.5)]
 
 
@@ -68,12 +66,8 @@ def test_alert_state_changes_land_in_ops_alert_and_survive_a_restart(
 
 
 def test_infinite_freshness_is_stored_as_a_null_value(conn: psycopg.Connection) -> None:
-    Obs(PgStore(conn), lambda: T0).alert(
-        "freshness_s", float("inf"), {"product_id": "SOL-USD"}
-    )
-    assert conn.execute("select state, value from ops.alert").fetchall() == [
-        ("firing", None)
-    ]
+    Obs(PgStore(conn), lambda: T0).alert("freshness_s", float("inf"), {"product_id": "SOL-USD"})
+    assert conn.execute("select state, value from ops.alert").fetchall() == [("firing", None)]
 
 
 def test_watch_reads_next_offset_and_last_window_end_per_product(
@@ -148,9 +142,7 @@ def test_watch_turns_ingest_gap_serve_conflict_and_dq_violation_into_ops_alert_r
     for at in (now, now + timedelta(seconds=10)):
         clock[0] = at
         _recorded(obs, _recorded_rows(conn), at)
-    fired = conn.execute(
-        "select name, labels, state, severity from ops.alert order by name"
-    ).fetchall()
+    fired = conn.execute("select name, labels, state, severity from ops.alert order by name").fetchall()
     assert fired == [
         ("dq_violations", {"check": "agg_gap"}, "firing", "page"),
         ("ingest_gap", {"product_id": "BTC-USD"}, "firing", "page"),

@@ -50,7 +50,9 @@ def pg_template() -> Iterator[str]:
 def pg_dsn(pg_template: str) -> Iterator[str]:
     name = f"streamagg_test_{secrets.token_hex(4)}"
     with psycopg.connect(_dsn("postgres"), autocommit=True) as admin:
-        admin.execute(sql.SQL("create database {} template {}").format(sql.Identifier(name), sql.Identifier(pg_template)))
+        admin.execute(
+            sql.SQL("create database {} template {}").format(sql.Identifier(name), sql.Identifier(pg_template))
+        )
     try:
         yield _dsn(name)
     finally:
@@ -65,7 +67,9 @@ def kafka_topics() -> Iterator[Callable[..., dict[str, str]]]:
 
     def make(names: list[str], partitions: int = 1) -> dict[str, str]:
         mapping = {n: prefix + n for n in names}
-        futures = admin.create_topics([NewTopic(t, num_partitions=partitions, replication_factor=1) for t in mapping.values()])
+        futures = admin.create_topics(
+            [NewTopic(t, num_partitions=partitions, replication_factor=1) for t in mapping.values()]
+        )
         for future in futures.values():
             future.result()
         created.extend(mapping.values())

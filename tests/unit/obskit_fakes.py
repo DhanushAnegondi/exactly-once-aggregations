@@ -25,17 +25,13 @@ class FakeStore:
         self.pruned: list[datetime] = []
         self.seeded: dict[tuple[str, tuple[tuple[str, str], ...]], tuple[str, str]] = {}
 
-    def add_metric(
-        self, name: str, labels: Mapping[str, str], observed_at: datetime, value: float
-    ) -> None:
+    def add_metric(self, name: str, labels: Mapping[str, str], observed_at: datetime, value: float) -> None:
         self.metrics.append((name, dict(labels), observed_at, value))
 
     def add_alert(self, row: Any) -> None:
         self.alerts.append(row)
 
-    def last_alert(
-        self, name: str, labels: Mapping[str, str]
-    ) -> tuple[str, str] | None:
+    def last_alert(self, name: str, labels: Mapping[str, str]) -> tuple[str, str] | None:
         return self.seeded.get((name, tuple(sorted(labels.items()))))
 
     def prune_metrics(self, older_than: datetime) -> int:
@@ -55,9 +51,7 @@ class FakeMessage:
 
 
 class FakeConsumer:
-    def __init__(
-        self, messages: list[FakeMessage | None], marks: tuple[int, int] = (0, 0)
-    ) -> None:
+    def __init__(self, messages: list[FakeMessage | None], marks: tuple[int, int] = (0, 0)) -> None:
         self.messages, self.marks = list(messages), marks
         self.assigned: list[tuple[str, int, int]] = []
         self.timeouts: list[float] = []
@@ -69,7 +63,5 @@ class FakeConsumer:
         self.timeouts.append(timeout)
         return self.messages.pop(0) if self.messages else None
 
-    def get_watermark_offsets(
-        self, partition, timeout: float, cached: bool
-    ) -> tuple[int, int]:
+    def get_watermark_offsets(self, partition, timeout: float, cached: bool) -> tuple[int, int]:
         return self.marks

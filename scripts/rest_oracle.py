@@ -194,7 +194,9 @@ def check_contiguity(
         before = max((tid for tid in fetched if tid < kept[0].trade_id), default=None)
         after = min((tid for tid in fetched if tid > kept[-1].trade_id), default=None)
         if before is not None and before != kept[0].trade_id - 1:
-            gaps.append(f"{product_id}: REST missing trade_id(s) between {before} and {kept[0].trade_id} at range start")
+            gaps.append(
+                f"{product_id}: REST missing trade_id(s) between {before} and {kept[0].trade_id} at range start"
+            )
         if after is not None and after != kept[-1].trade_id + 1:
             gaps.append(f"{product_id}: REST missing trade_id(s) between {kept[-1].trade_id} and {after} at range end")
     for prev, curr in itertools.pairwise(kept):
@@ -205,8 +207,7 @@ def check_contiguity(
         if len(outside) < span:
             missing_cnt = span - len(outside)
             gaps.append(
-                f"{product_id}: REST missing {missing_cnt} trade_id(s) "
-                f"between {prev.trade_id} and {curr.trade_id}"
+                f"{product_id}: REST missing {missing_cnt} trade_id(s) between {prev.trade_id} and {curr.trade_id}"
             )
         else:
             desc = ", ".join(f"{tid}@{fetched[tid].time.isoformat()}" for tid in outside)
@@ -354,9 +355,7 @@ def format_report(
         pages, trades, id_span, gap_cnt, r_cnt, s_cnt = stats[pid]
         total_rest += r_cnt
         total_serve += s_cnt
-        lines.append(
-            f"{pid:<10} {pages:>5} {trades:>7} {id_span:<25} {gap_cnt:>4} {r_cnt:>9} {s_cnt:>10}"
-        )
+        lines.append(f"{pid:<10} {pages:>5} {trades:>7} {id_span:<25} {gap_cnt:>4} {r_cnt:>9} {s_cnt:>10}")
 
     lines.extend(["", f"Trade ID contiguity gaps ({len(gaps)}):"])
     if gaps:
@@ -399,9 +398,7 @@ def format_report(
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Independent Coinbase REST oracle comparing against serve.agg_1m."
-    )
+    parser = argparse.ArgumentParser(description="Independent Coinbase REST oracle comparing against serve.agg_1m.")
     parser.add_argument("--start", required=True, help="Start UTC ISO timestamp (inclusive)")
     parser.add_argument("--end", required=True, help="End UTC ISO timestamp (exclusive)")
     parser.add_argument(
@@ -439,9 +436,7 @@ def main(argv: list[str] | None = None) -> int:
 
     with httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=20.0) as client:
         for pid in products:
-            trades, gaps, pages = fetch_product_trades(
-                client, base_url, pid, start, end, next_allowed
-            )
+            trades, gaps, pages = fetch_product_trades(client, base_url, pid, start, end, next_allowed)
             agg = aggregate_trades(pid, trades)
             rest_rows.update(agg)
             all_gaps.extend(gaps)
@@ -456,9 +451,7 @@ def main(argv: list[str] | None = None) -> int:
         stats[pid] = (pages, n_trades, id_span, n_gaps, r_cnt, s_cnt)
 
     only_rest, only_serve, value_diffs = diff_rows(rest_rows, serve_rows)
-    report = format_report(
-        start, end, products, stats, all_gaps, only_rest, only_serve, value_diffs
-    )
+    report = format_report(start, end, products, stats, all_gaps, only_rest, only_serve, value_diffs)
     sys.stdout.write(report)
     if args.out is not None:
         args.out.parent.mkdir(parents=True, exist_ok=True)

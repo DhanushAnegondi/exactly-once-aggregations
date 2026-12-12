@@ -88,8 +88,17 @@ def test_day_recompute_equals_fold_applies_once_and_picks_up_a_late_trade(oracle
     assert [{k: r[k] for k in AGG_FIELDS} for r in rows] == [asdict(a) for a in expected]
     assert {r["source"] for r in rows} == {"batch"}
     pm = rows[1]
-    assert (pm["trade_count"], pm["volume"], pm["notional"], pm["high_price"]) == (2, Decimal(3), Decimal("300.25"), Decimal("100.25"))
-    assert (rows[0]["volume"], rows[0]["notional"], rows[2]["notional"]) == (Decimal("1.75"), Decimal("175.25"), Decimal("300.01"))
+    assert (pm["trade_count"], pm["volume"], pm["notional"], pm["high_price"]) == (
+        2,
+        Decimal(3),
+        Decimal("300.25"),
+        Decimal("100.25"),
+    )
+    assert (rows[0]["volume"], rows[0]["notional"], rows[2]["notional"]) == (
+        Decimal("1.75"),
+        Decimal("175.25"),
+        Decimal("300.01"),
+    )
 
     again = oracle(*args_for(topic, "--apply"))
     assert again.returncode == 0, again.stdout + again.stderr
@@ -105,9 +114,16 @@ def test_day_recompute_equals_fold_applies_once_and_picks_up_a_late_trade(oracle
             "select d.product_id, d.kind, d.stream_row from ops.recon_diff d join ops.recon_run r using (run_id)"
             " order by r.finished_at desc, d.product_id limit 1"
         ).fetchall()
-    assert [(d["product_id"], d["kind"], d["stream_row"]["trade_count"]) for d in diffs] == [("ETH-USD", "stream_behind", 1)]
+    assert [(d["product_id"], d["kind"], d["stream_row"]["trade_count"]) for d in diffs] == [
+        ("ETH-USD", "stream_behind", 1)
+    ]
     eth = serve_rows(clean_pg)[2]
-    assert (eth["trade_count"], eth["volume"], eth["notional"], eth["close_price"]) == (2, Decimal("0.2"), Decimal("600.11"), Decimal(3001))
+    assert (eth["trade_count"], eth["volume"], eth["notional"], eth["close_price"]) == (
+        2,
+        Decimal("0.2"),
+        Decimal("600.11"),
+        Decimal(3001),
+    )
     with psycopg.connect(clean_pg) as conn:
         assert [r.violations for r in run_checks(conn, {"recon_counts": CHECKS["recon_counts"]})] == [0]
         assert conn.execute("select count(*) from ops.recon_run where corrected > 0").fetchone()[0] == 2
@@ -123,7 +139,9 @@ def test_any_duplicate_trade_key_refuses_the_run_and_writes_nothing(oracle, clea
     assert count(clean_pg, "serve.agg_1m") == 0 and count(clean_pg, "ops.recon_run") == 0
 
 
-def test_gate_open_runs_the_day_when_the_watermark_is_past_the_cutoff_and_serve_is_caught_up(oracle, clean_pg, topics, flink_container):
+def test_gate_open_runs_the_day_when_the_watermark_is_past_the_cutoff_and_serve_is_caught_up(
+    oracle, clean_pg, topics, flink_container
+):
     topic = topics()
     produce(topic["trades"], [(BTC_AM, True)])
     url = flink_container([{"id": "0.currentInputWatermark", "value": str(DEFAULT_CUTOFF_MS + 1)}])
@@ -180,7 +198,9 @@ def test_read_committed_skips_the_aborted_transaction(oracle, clean_pg, topics):
     run = oracle(*args_for(topic, "--apply"))
     assert run.returncode == 0, run.stdout + run.stderr
     rows = serve_rows(clean_pg)
-    assert [(r["trade_count"], r["high_price"], r["volume"], r["last_trade_id"]) for r in rows] == [(1, Decimal(3000), Decimal(1), 1)]
+    assert [(r["trade_count"], r["high_price"], r["volume"], r["last_trade_id"]) for r in rows] == [
+        (1, Decimal(3000), Decimal(1), 1)
+    ]
 
 
 def test_a_trimmed_partition_refuses_the_day(oracle, clean_pg, topics):
@@ -218,7 +238,17 @@ def test_an_unrepresentable_record_fails_the_run_and_writes_nothing(oracle, clea
 
 def test_without_a_cutoff_a_dead_flink_refuses_the_day(oracle, clean_pg, topics):
     topic = topics()
-    run = oracle("--day", DAY, "--topic", topic["trades"], "--bootstrap", CONTAINER_KAFKA, "--flink-url", "http://127.0.0.1:1", "--apply")
+    run = oracle(
+        "--day",
+        DAY,
+        "--topic",
+        topic["trades"],
+        "--bootstrap",
+        CONTAINER_KAFKA,
+        "--flink-url",
+        "http://127.0.0.1:1",
+        "--apply",
+    )
     assert run.returncode == 2, run.stdout + run.stderr
     assert "watermark" in run.stdout + run.stderr
     assert count(clean_pg, "ops.recon_run") == 0

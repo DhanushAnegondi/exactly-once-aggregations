@@ -34,7 +34,22 @@ with sync_playwright() as p:
         r = pg.evaluate(JS)
         pg.locator("#fig").screenshot(path=str(OUT / f"{n}.png"))
         pg2 = b.new_page(viewport={"width": 900, "height": 900}, device_scale_factor=1)
-        pg2.goto(f"file://{OUT}/{n}.html"); pg2.wait_for_timeout(300)
+        pg2.goto(f"file://{OUT}/{n}.html")
+        pg2.wait_for_timeout(300)
         pg2.locator("#fig").screenshot(path=str(SP / f"{n}-900.png"))
-        print(n, "console_errors=", errs, "outside=", r["out"], "overlap=", r["ov"], "spill=", r["spill"], "min_font=", r["min"], "fonts=", r["fonts"])
+        print(
+            n,
+            "console_errors=",
+            errs,
+            "outside=",
+            r["out"],
+            "overlap=",
+            r["ov"],
+            "spill=",
+            r["spill"],
+            "min_font=",
+            r["min"],
+            "fonts=",
+            r["fonts"],
+        )
     b.close()

@@ -8,8 +8,14 @@ from tests.integration.conftest import BOOTSTRAP
 
 
 def committed_values(topic: str) -> list[bytes]:
-    consumer = Consumer({"bootstrap.servers": BOOTSTRAP, "group.id": f"probe-{secrets.token_hex(4)}",
-                         "isolation.level": "read_committed", "enable.auto.commit": False})
+    consumer = Consumer(
+        {
+            "bootstrap.servers": BOOTSTRAP,
+            "group.id": f"probe-{secrets.token_hex(4)}",
+            "isolation.level": "read_committed",
+            "enable.auto.commit": False,
+        }
+    )
     consumer.assign([TopicPartition(topic, 0, 0)])
     values = []
     while msgs := consumer.consume(100, 3):
@@ -19,8 +25,9 @@ def committed_values(topic: str) -> list[bytes]:
 
 
 def open_transaction(txn_id: str, topic: str, value: bytes, timeout_ms: int = 60000) -> Producer:
-    producer = Producer({"bootstrap.servers": BOOTSTRAP, "transactional.id": txn_id,
-                         "transaction.timeout.ms": timeout_ms})
+    producer = Producer(
+        {"bootstrap.servers": BOOTSTRAP, "transactional.id": txn_id, "transaction.timeout.ms": timeout_ms}
+    )
     producer.init_transactions(10)
     producer.begin_transaction()
     producer.produce(topic, value, partition=0)

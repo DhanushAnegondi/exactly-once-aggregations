@@ -39,7 +39,9 @@ class ParseTrade(ProcessFunction):
 
 
 class FoldWindow(ProcessWindowFunction):
-    def process(self, key: str, context: ProcessWindowFunction.Context[TimeWindow], elements: Iterable[Trade]) -> Iterator[Agg]:
+    def process(
+        self, key: str, context: ProcessWindowFunction.Context[TimeWindow], elements: Iterable[Trade]
+    ) -> Iterator[Agg]:
         yield fold(elements)
 
 

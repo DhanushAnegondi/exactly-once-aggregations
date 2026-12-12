@@ -54,13 +54,9 @@ class AlertRow:
 
 
 class Store(Protocol):
-    def add_metric(
-        self, name: str, labels: Mapping[str, str], observed_at: datetime, value: float
-    ) -> None: ...
+    def add_metric(self, name: str, labels: Mapping[str, str], observed_at: datetime, value: float) -> None: ...
     def add_alert(self, row: AlertRow) -> None: ...
-    def last_alert(
-        self, name: str, labels: Mapping[str, str]
-    ) -> tuple[str, Severity] | None: ...
+    def last_alert(self, name: str, labels: Mapping[str, str]) -> tuple[str, Severity] | None: ...
     def prune_metrics(self, older_than: datetime) -> int: ...
 
 
@@ -68,9 +64,7 @@ class PgStore:
     def __init__(self, conn: psycopg.Connection) -> None:
         self._conn = conn
 
-    def add_metric(
-        self, name: str, labels: Mapping[str, str], observed_at: datetime, value: float
-    ) -> None:
+    def add_metric(self, name: str, labels: Mapping[str, str], observed_at: datetime, value: float) -> None:
         self._conn.execute(
             "insert into ops.metric (name, labels, observed_at, value) values (%s, %s, %s, %s)"
             " on conflict (name, labels, observed_at) do nothing",
@@ -93,20 +87,15 @@ class PgStore:
             ),
         )
 
-    def last_alert(
-        self, name: str, labels: Mapping[str, str]
-    ) -> tuple[str, Severity] | None:
+    def last_alert(self, name: str, labels: Mapping[str, str]) -> tuple[str, Severity] | None:
         found = self._conn.execute(
-            "select state, severity from ops.alert where name = %s and labels = %s"
-            " order by alert_id desc limit 1",
+            "select state, severity from ops.alert where name = %s and labels = %s order by alert_id desc limit 1",
             (name, Jsonb(dict(labels))),
         ).fetchone()
         return None if found is None else (found[0], found[1])
 
     def prune_metrics(self, older_than: datetime) -> int:
-        return self._conn.execute(
-            "delete from ops.metric where observed_at < %s", (older_than,)
-        ).rowcount
+        return self._conn.execute("delete from ops.metric where observed_at < %s", (older_than,)).rowcount
 
 
 Key = tuple[str, tuple[tuple[str, str], ...]]
@@ -124,22 +113,16 @@ class Obs:
         self._breach_since: dict[Key, datetime] = {}
         self._pruned_at: datetime | None = None
 
-    def metric(
-        self, name: str, value: float, labels: Mapping[str, str] | None = None
-    ) -> None:
+    def metric(self, name: str, value: float, labels: Mapping[str, str] | None = None) -> None:
         self._store.add_metric(name, labels or {}, self._clock(), value)
 
-    def observe(
-        self, name: str, value: float, labels: Mapping[str, str] | None = None
-    ) -> None:
+    def observe(self, name: str, value: float, labels: Mapping[str, str] | None = None) -> None:
         if math.isfinite(value):
             self.metric(name, value, labels)
         if name in RULES:
             self.alert(name, value, labels)
 
-    def alert(
-        self, name: str, value: float, labels: Mapping[str, str] | None = None
-    ) -> None:
+    def alert(self, name: str, value: float, labels: Mapping[str, str] | None = None) -> None:
         rule = RULES.get(name)
         if rule is None:
             raise ValueError(f"no alert rule named {name!r}")

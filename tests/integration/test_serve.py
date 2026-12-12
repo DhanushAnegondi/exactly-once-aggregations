@@ -36,9 +36,7 @@ def agg(product="BTC-USD", minute=0, count=1, volume="1"):
 
 
 def produce(topic, *transactions, raw=()):
-    producer = Producer(
-        {"bootstrap.servers": BOOTSTRAP, "transactional.id": f"test-{secrets.token_hex(4)}"}
-    )
+    producer = Producer({"bootstrap.servers": BOOTSTRAP, "transactional.id": f"test-{secrets.token_hex(4)}"})
     producer.init_transactions()
     for commit, aggs in transactions:
         producer.begin_transaction()
@@ -55,9 +53,7 @@ def produce(topic, *transactions, raw=()):
 
 def served(dsn):
     with psycopg.connect(dsn) as conn:
-        found = conn.execute(
-            "select product_id, window_start, trade_count, volume from serve.agg_1m"
-        ).fetchall()
+        found = conn.execute("select product_id, window_start, trade_count, volume from serve.agg_1m").fetchall()
     return {(p, w): (c, v) for p, w, c, v in found}
 
 
@@ -71,9 +67,7 @@ def next_offset(dsn, topic):
 
 def conflicts(dsn):
     with psycopg.connect(dsn) as conn:
-        return conn.execute(
-            "select value from ops.metric where name = 'serve_version_conflict'"
-        ).fetchall()
+        return conn.execute("select value from ops.metric where name = 'serve_version_conflict'").fetchall()
 
 
 def key(a):
@@ -180,9 +174,7 @@ def test_zero_row_offset_update_rolls_back_the_upsert_and_raises(env, monkeypatc
     def write_then_move_offset(conn, aggs):
         real(conn, aggs)
         with psycopg.connect(dsn, autocommit=True) as other:
-            other.execute(
-                "update ops.consumer_offset set next_offset = 99 where topic = %s", (topic,)
-            )
+            other.execute("update ops.consumer_offset set next_offset = 99 where topic = %s", (topic,))
 
     monkeypatch.setattr(serve, "write_aggs", write_then_move_offset)
     with pytest.raises(serve.Fenced):

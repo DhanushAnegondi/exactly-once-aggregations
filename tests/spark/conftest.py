@@ -36,10 +36,20 @@ def oracle(clean_pg: str) -> Oracle:
 
     def run(*args: str) -> subprocess.CompletedProcess[str]:
         cmd = [
-            "docker", "compose", "--profile", "batch", "run", "--rm", "-T",
-            "-v", f"{ROOT / 'src'}:/opt/streamagg/src:ro",
-            "-e", f"PG_DSN=postgresql://streamagg@postgres:5432{database}",
-            "spark", "/opt/streamagg/src/streamagg/spark_oracle.py", *args,
+            "docker",
+            "compose",
+            "--profile",
+            "batch",
+            "run",
+            "--rm",
+            "-T",
+            "-v",
+            f"{ROOT / 'src'}:/opt/streamagg/src:ro",
+            "-e",
+            f"PG_DSN=postgresql://streamagg@postgres:5432{database}",
+            "spark",
+            "/opt/streamagg/src/streamagg/spark_oracle.py",
+            *args,
         ]
         return subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, timeout=600, check=False)
 
@@ -69,10 +79,27 @@ def flink_container() -> Iterator[Callable[[Marks], str]]:
     def start(window_marks: Marks) -> str:
         name = f"flinkstub-{secrets.token_hex(4)}"
         subprocess.run(
-            ["docker", "run", "-d", "--rm", "--network", "streamagg_default", "--name", name, "-v", f"{HERE}:/stub:ro",
-             "--entrypoint", "python3", "streamagg/spark:4.0.5", "/stub/flink_stub.py",
-             "/stub/fixtures/flink_rest.json", json.dumps(window_marks)],
-            capture_output=True, text=True, check=True,
+            [
+                "docker",
+                "run",
+                "-d",
+                "--rm",
+                "--network",
+                "streamagg_default",
+                "--name",
+                name,
+                "-v",
+                f"{HERE}:/stub:ro",
+                "--entrypoint",
+                "python3",
+                "streamagg/spark:4.0.5",
+                "/stub/flink_stub.py",
+                "/stub/fixtures/flink_rest.json",
+                json.dumps(window_marks),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
         )
         names.append(name)
         return f"http://{name}:8081"

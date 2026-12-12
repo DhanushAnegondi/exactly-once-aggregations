@@ -38,14 +38,8 @@ UPSERT = (
     " source = excluded.source, updated_at = now()"
     " where excluded.trade_count > serve.agg_1m.trade_count"
 )
-CONFLICT_METRIC = (
-    "insert into ops.metric (name, observed_at, value)"
-    " values ('serve_version_conflict', now(), %s)"
-)
-ADVANCE = (
-    "update ops.consumer_offset set next_offset = %s"
-    " where topic = %s and partition = %s and next_offset = %s"
-)
+CONFLICT_METRIC = "insert into ops.metric (name, observed_at, value) values ('serve_version_conflict', now(), %s)"
+ADVANCE = "update ops.consumer_offset set next_offset = %s where topic = %s and partition = %s and next_offset = %s"
 
 
 class Fenced(RuntimeError):
@@ -66,23 +60,28 @@ def collapse(aggs: Iterable[Agg]) -> tuple[list[Agg], int]:
 
 def write_aggs(conn: psycopg.Connection, aggs: list[Agg]) -> None:
     rows, conflicts = collapse(aggs)
-    found = conn.execute(
-        STORED, ([r.product_id for r in rows], [r.window_start for r in rows])
-    )
+    found = conn.execute(STORED, ([r.product_id for r in rows], [r.window_start for r in rows]))
     stored = {(r[0], r[1]): Agg(*r) for r in found}
     conflicts += sum(
         1
         for r in rows
-        if (s := stored.get((r.product_id, r.window_start))) is not None
-        and s.trade_count == r.trade_count
-        and s != r
+        if (s := stored.get((r.product_id, r.window_start))) is not None and s.trade_count == r.trade_count and s != r
     )
     conn.cursor().executemany(
         UPSERT,
         [
             (
-                r.product_id, r.window_start, r.trade_count, r.volume, r.notional, r.open_price,
-                r.high_price, r.low_price, r.close_price, r.first_trade_id, r.last_trade_id,
+                r.product_id,
+                r.window_start,
+                r.trade_count,
+                r.volume,
+                r.notional,
+                r.open_price,
+                r.high_price,
+                r.low_price,
+                r.close_price,
+                r.first_trade_id,
+                r.last_trade_id,
             )
             for r in rows
         ],
@@ -91,9 +90,7 @@ def write_aggs(conn: psycopg.Connection, aggs: list[Agg]) -> None:
         conn.execute(CONFLICT_METRIC, (float(conflicts),))
 
 
-def advance_offset(
-    conn: psycopg.Connection, topic: str, expected: int, next_offset: int
-) -> None:
+def advance_offset(conn: psycopg.Connection, topic: str, expected: int, next_offset: int) -> None:
     moved = conn.execute(ADVANCE, (next_offset, topic, PARTITION, expected)).rowcount
     if moved == 0:
         raise Fenced(f"{topic}[{PARTITION}] offset is no longer {expected}")

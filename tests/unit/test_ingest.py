@@ -14,9 +14,7 @@ NOW = datetime(2026, 12, 12, 7, 40, tzinfo=UTC)
 T0 = datetime(2026, 12, 12, 7, 32, tzinfo=UTC)
 
 
-def match(
-    product: str, trade_id: int, kind: str = "match", price: object = "1459.11000000"
-) -> dict:
+def match(product: str, trade_id: int, kind: str = "match", price: object = "1459.11000000") -> dict:
     return {
         "type": kind,
         "trade_id": trade_id,
@@ -42,9 +40,7 @@ def heartbeat(product: str, last_trade_id: int) -> dict:
 
 
 def trade(product: str, trade_id: int, src: str, at: datetime = T0) -> Trade:
-    return Trade(
-        product, trade_id, Decimal("2000.00"), Decimal("0.01000000"), at, NOW, src
-    )
+    return Trade(product, trade_id, Decimal("2000.00"), Decimal("0.01000000"), at, NOW, src)
 
 
 class Rest:
@@ -56,9 +52,7 @@ class Rest:
         return [trade(product, i, "rest") for i in range(after_id + 1, before_id)]
 
 
-def feed(
-    messages: list[dict], pending: dict[str, int]
-) -> tuple[list[tuple[str, int, str]], Rest]:
+def feed(messages: list[dict], pending: dict[str, int]) -> tuple[list[tuple[str, int, str]], Rest]:
     batch: list[Trade] = []
     rest = Rest()
     for msg in messages:
@@ -131,9 +125,7 @@ def test_last_match_after_restart_fills_the_gap_and_is_produced() -> None:
 
 def test_ws_trade_keeps_coinbase_text_and_stamps_received_at() -> None:
     batch: list[Trade] = []
-    ingest.handle(
-        match("ETH-USD", 863066251), {"ETH-USD": 863066250}, batch, Rest(), NOW
-    )
+    ingest.handle(match("ETH-USD", 863066251), {"ETH-USD": 863066250}, batch, Rest(), NOW)
     assert batch == [
         Trade(
             "ETH-USD",
@@ -150,21 +142,15 @@ def test_ws_trade_keeps_coinbase_text_and_stamps_received_at() -> None:
 
 def test_error_message_stops_ingest() -> None:
     with pytest.raises(ingest.IngestError, match="ErrSlowConsume"):
-        ingest.handle(
-            {"type": "error", "message": "ErrSlowConsume"}, {}, [], Rest(), NOW
-        )
+        ingest.handle({"type": "error", "message": "ErrSlowConsume"}, {}, [], Rest(), NOW)
 
 
 def test_price_as_json_number_stops_ingest() -> None:
     with pytest.raises(ValueError, match="price"):
-        ingest.handle(
-            match("BTC-USD", 101, price=1.5), {"BTC-USD": 100}, [], Rest(), NOW
-        )
+        ingest.handle(match("BTC-USD", 101, price=1.5), {"BTC-USD": 100}, [], Rest(), NOW)
 
 
-def coinbase(
-    ids: range, drop_first: set[int]
-) -> tuple[httpx.Client, list[tuple[str, int, int]]]:
+def coinbase(ids: range, drop_first: set[int]) -> tuple[httpx.Client, list[tuple[str, int, int]]]:
     seen: list[tuple[str, int, int]] = []
 
     def page(request: httpx.Request) -> httpx.Response:
@@ -173,11 +159,7 @@ def coinbase(
             int(request.url.params["limit"]),
         )
         seen.append((request.url.path, after, limit))
-        older = [
-            i
-            for i in reversed(ids)
-            if i < after and not (len(seen) == 1 and i in drop_first)
-        ]
+        older = [i for i in reversed(ids) if i < after and not (len(seen) == 1 and i in drop_first)]
         rows = [
             {
                 "trade_id": i,
@@ -190,9 +172,7 @@ def coinbase(
         ]
         return httpx.Response(200, json=rows)
 
-    return httpx.Client(
-        transport=httpx.MockTransport(page), base_url="http://rest"
-    ), seen
+    return httpx.Client(transport=httpx.MockTransport(page), base_url="http://rest"), seen
 
 
 @pytest.fixture(autouse=True)
@@ -261,24 +241,17 @@ def test_commit_writes_frozen_partition_event_time_then_capture(tmp_path: Path) 
         ("LTC-USD", 5, ms + 1000),
     ]
     assert [parse_trade(k["value"]) for k in sent] == batch
-    assert [
-        parse_trade(line)
-        for line in gzip.decompress(capture.read_bytes()).decode().splitlines()
-    ] == batch
+    assert [parse_trade(line) for line in gzip.decompress(capture.read_bytes()).decode().splitlines()] == batch
 
 
 def test_failed_commit_raises_and_captures_nothing(tmp_path: Path) -> None:
     capture = tmp_path / "c.jsonl.gz"
     with pytest.raises(KafkaException):
-        ingest.commit(
-            FakeProducer(fail_commit=True), "t", [trade("BTC-USD", 1, "ws")], capture
-        )
+        ingest.commit(FakeProducer(fail_commit=True), "t", [trade("BTC-USD", 1, "ws")], capture)
     assert not capture.exists()
 
 
-def test_a_batch_over_the_transaction_cap_commits_in_chunks(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_batch_over_the_transaction_cap_commits_in_chunks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ingest, "TXN_MAX", 2)
     producer = FakeProducer()
     batch = [trade("BTC-USD", i, "rest") for i in (1, 2, 3)]
@@ -329,9 +302,7 @@ def test_unknown_product_in_env_exits_2(monkeypatch: pytest.MonkeyPatch) -> None
 def reported(messages: list[dict], pending: dict[str, int]) -> list[tuple]:
     seen: list[tuple] = []
     for msg in messages:
-        ingest.handle(
-            msg, pending, [], Rest(), NOW, report=lambda *args: seen.append(args)
-        )
+        ingest.handle(msg, pending, [], Rest(), NOW, report=lambda *args: seen.append(args))
     return seen
 
 
@@ -347,13 +318,9 @@ def test_heartbeat_before_the_product_is_seeded_and_matches_report_nothing() -> 
     assert reported([heartbeat("LTC-USD", 3), match("LTC-USD", 4)], {}) == []
 
 
-def test_heartbeat_age_is_seconds_since_the_last_heartbeat_with_start_as_the_floor() -> (
-    None
-):
+def test_heartbeat_age_is_seconds_since_the_last_heartbeat_with_start_as_the_floor() -> None:
     seen = {"BTC-USD": 100.0}
-    assert ingest.heartbeat_ages(
-        seen, ("BTC-USD", "ETH-USD"), now=112.5, started=90.0
-    ) == {
+    assert ingest.heartbeat_ages(seen, ("BTC-USD", "ETH-USD"), now=112.5, started=90.0) == {
         "BTC-USD": 12.5,
         "ETH-USD": 22.5,
     }
@@ -367,6 +334,4 @@ def test_reporter_never_raises_when_postgres_is_down_and_retries_on_the_next_cal
     report = _reporter("postgresql://streamagg@127.0.0.1:1/none")
     report("ingest_gap", 1.0, {"product_id": "BTC-USD"})
     report("ingest_gap", 2.0, {"product_id": "BTC-USD"})
-    assert [
-        r.message.split()[0] for r in caplog.records if "metric_failed" in r.message
-    ] == ["metric_failed"] * 2
+    assert [r.message.split()[0] for r in caplog.records if "metric_failed" in r.message] == ["metric_failed"] * 2

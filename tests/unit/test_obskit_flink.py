@@ -31,15 +31,11 @@ def test_job_status_is_the_most_recently_started_job() -> None:
             {"jid": "new", "name": "streamagg", "state": "RUNNING", "start-time": 2000},
         ]
     }
-    assert job_status(client({"/jobs/overview": jobs})) == JobStatus(
-        "new", "streamagg", "RUNNING"
-    )
+    assert job_status(client({"/jobs/overview": jobs})) == JobStatus("new", "streamagg", "RUNNING")
     assert job_status(client({"/jobs/overview": {"jobs": []}})) is None
 
 
-def test_checkpoint_stats_reads_p99_size_alignment_and_failures_in_five_minutes() -> (
-    None
-):
+def test_checkpoint_stats_reads_p99_size_alignment_and_failures_in_five_minutes() -> None:
     body = {
         "summary": {
             "end_to_end_duration": {"p99": 12000},

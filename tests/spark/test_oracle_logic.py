@@ -129,7 +129,9 @@ def served(conn):
 
 
 def apply_day(conn, stream, batch):
-    return oracle.apply(conn, DAY, {"trades": {"0": 99}}, list(batch.values()), oracle.classify(stream, batch), len(stream))
+    return oracle.apply(
+        conn, DAY, {"trades": {"0": 99}}, list(batch.values()), oracle.classify(stream, batch), len(stream)
+    )
 
 
 def test_apply_restates_behind_rows_inserts_missing_and_reruns_as_noop(db):
@@ -146,9 +148,16 @@ def test_apply_restates_behind_rows_inserts_missing_and_reruns_as_noop(db):
     run = db.execute("select * from ops.recon_run").fetchone()
     assert (run["windows_batch"], run["windows_stream"], run["corrected"], run["bugs"]) == (2, 1, 2, 0)
     assert run["end_offsets"] == {"trades": {"0": 99}}
-    diffs = db.execute("select product_id, kind, stream_row, batch_row from ops.recon_diff order by product_id").fetchall()
-    assert [(d["product_id"], d["kind"]) for d in diffs] == [("BTC-USD", "stream_behind"), ("ETH-USD", "missing_in_stream")]
-    assert diffs[0]["stream_row"]["trade_count"] == 1 and diffs[0]["batch_row"]["window_start"] == "2026-12-12T10:00:00Z"
+    diffs = db.execute(
+        "select product_id, kind, stream_row, batch_row from ops.recon_diff order by product_id"
+    ).fetchall()
+    assert [(d["product_id"], d["kind"]) for d in diffs] == [
+        ("BTC-USD", "stream_behind"),
+        ("ETH-USD", "missing_in_stream"),
+    ]
+    assert (
+        diffs[0]["stream_row"]["trade_count"] == 1 and diffs[0]["batch_row"]["window_start"] == "2026-12-12T10:00:00Z"
+    )
     assert diffs[1]["stream_row"] is None
     alert = db.execute("select name, severity, state from ops.alert").fetchall()
     assert alert == [{"name": "restatement", "severity": "warn", "state": "firing"}]
@@ -186,11 +195,15 @@ def test_apply_is_one_transaction(db):
 
 def test_recon_run_counts_equal_the_diff_kind_counts_the_dq_check_reads(db):
     stream = keyed(
-        row(pid="BTC-USD", count=1), row(pid="SOL-USD", count=4), row(pid="XRP-USD", count=2, price="5"),
+        row(pid="BTC-USD", count=1),
+        row(pid="SOL-USD", count=4),
+        row(pid="XRP-USD", count=2, price="5"),
         row(pid="DOGE-USD", count=2),
     )
     batch = keyed(
-        row(pid="BTC-USD", count=2), row(pid="SOL-USD", count=3), row(pid="XRP-USD", count=2, price="6"),
+        row(pid="BTC-USD", count=2),
+        row(pid="SOL-USD", count=3),
+        row(pid="XRP-USD", count=2, price="6"),
         row(pid="ADA-USD", count=1),
     )
     apply_day(db, stream, batch)

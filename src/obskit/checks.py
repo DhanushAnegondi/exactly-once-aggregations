@@ -29,9 +29,7 @@ def heartbeat_gap(last_trade_id: int, max_id: int) -> int:
 
 
 def freshness_s(now: datetime, last_window_end: datetime | None) -> float:
-    return (
-        math.inf if last_window_end is None else (now - last_window_end).total_seconds()
-    )
+    return math.inf if last_window_end is None else (now - last_window_end).total_seconds()
 
 
 class RollingCount:

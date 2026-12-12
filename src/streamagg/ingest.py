@@ -75,9 +75,7 @@ class Feed:
     report: Report = no_report
 
 
-def to_trade(
-    row: dict[str, Any], product_id: str, src: str, received_at: datetime
-) -> Trade:
+def to_trade(row: dict[str, Any], product_id: str, src: str, received_at: datetime) -> Trade:
     return parse_trade(
         json.dumps(
             {
@@ -103,9 +101,7 @@ def handle(
 ) -> None:
     kind = msg.get("type")
     if kind == "error":
-        raise IngestError(
-            f"coinbase error: {msg.get('message')} {msg.get('reason', '')}"
-        )
+        raise IngestError(f"coinbase error: {msg.get('message')} {msg.get('reason', '')}")
     if kind not in ("last_match", "match", "heartbeat"):
         return
     product = msg["product_id"]
@@ -137,9 +133,7 @@ def handle(
     pending_max_id[product] = trade_id
 
 
-def _pages(
-    rest: httpx.Client, product_id: str, after_id: int, before_id: int
-) -> dict[int, Trade]:
+def _pages(rest: httpx.Client, product_id: str, after_id: int, before_id: int) -> dict[int, Trade]:
     found: dict[int, Trade] = {}
     cursor = before_id
     while cursor > after_id + 1:
@@ -161,9 +155,7 @@ def _pages(
     return found
 
 
-def fetch(
-    rest: httpx.Client, product_id: str, after_id: int, before_id: int
-) -> list[Trade]:
+def fetch(rest: httpx.Client, product_id: str, after_id: int, before_id: int) -> list[Trade]:
     want = list(range(after_id + 1, before_id))
     for attempt in range(1, FILL_ATTEMPTS + 1):
         try:
@@ -188,14 +180,10 @@ def fetch(
             )
             return [found[i] for i in want]
         sleep(FILL_RETRY_S)
-    raise IngestError(
-        f"fill {product_id} ({after_id}, {before_id}): REST never returned all {len(want)} ids"
-    )
+    raise IngestError(f"fill {product_id} ({after_id}, {before_id}): REST never returned all {len(want)} ids")
 
 
-def commit(
-    producer: Producer, topic: str, batch: list[Trade], capture: Path | None
-) -> None:
+def commit(producer: Producer, topic: str, batch: list[Trade], capture: Path | None) -> None:
     for chunk in batched(batch, TXN_MAX):
         producer.begin_transaction()
         for t in chunk:
@@ -354,9 +342,7 @@ def live(feed: Feed) -> None:
                     heartbeat_seen[msg["product_id"]] = monotonic()
                 handle(msg, pending_max_id, batch, fill, datetime.now(UTC), feed.report)
             if monotonic() >= deadline:
-                for product, age in heartbeat_ages(
-                    heartbeat_seen, feed.products, monotonic(), started
-                ).items():
+                for product, age in heartbeat_ages(heartbeat_seen, feed.products, monotonic(), started).items():
                     feed.report("ingest_heartbeat_age_s", age, {"product_id": product})
                 if batch:
                     commit(producer, feed.topic, batch, capture)
@@ -379,9 +365,7 @@ def replay(feed: Feed, path: Path, hold: dict[str, float]) -> None:
         trades = [parse_trade(line) for line in f]
     if not trades:
         raise IngestError(f"capture {path} is empty")
-    for product, group in groupby(
-        sorted(trades, key=lambda t: (t.product_id, t.trade_id)), lambda t: t.product_id
-    ):
+    for product, group in groupby(sorted(trades, key=lambda t: (t.product_id, t.trade_id)), lambda t: t.product_id):
         ids = [t.trade_id for t in group]
         if ids != list(range(ids[0], ids[0] + len(ids))):
             raise IngestError(f"capture {path}: {product} ids are not contiguous")
@@ -390,16 +374,12 @@ def replay(feed: Feed, path: Path, hold: dict[str, float]) -> None:
         for partition in PRODUCT_PARTITION.values():
             low, high = _bounds(consumer, feed.topic, partition)
             if high > low:
-                raise IngestError(
-                    f"refusing replay: {feed.topic} partition {partition} is not empty"
-                )
+                raise IngestError(f"refusing replay: {feed.topic} partition {partition} is not empty")
     finally:
         consumer.close()
     producer, _ = start(feed)
     began = monotonic()
-    for bucket, items in groupby(
-        schedule(trades, hold), lambda d: int(d[0] // BATCH_S)
-    ):
+    for bucket, items in groupby(schedule(trades, hold), lambda d: int(d[0] // BATCH_S)):
         due = [t for _, t in items]
         sleep(max(0.0, began + (bucket + 1) * BATCH_S - monotonic()))
         batch = [replace(t, src="replay", received_at=datetime.now(UTC)) for t in due]
@@ -414,9 +394,7 @@ def _hold(text: str) -> tuple[str, float]:
     except ValueError:
         hold = -1.0
     if product not in PRODUCT_PARTITION or not 0 <= hold < math.inf:
-        raise argparse.ArgumentTypeError(
-            f"expected PRODUCT=SECONDS, a known product and seconds >= 0, got {text!r}"
-        )
+        raise argparse.ArgumentTypeError(f"expected PRODUCT=SECONDS, a known product and seconds >= 0, got {text!r}")
     return product, hold
 
 
@@ -437,19 +415,13 @@ def main(argv: list[str] | None = None) -> None:
         transactional_id=TRANSACTIONAL_ID,
         products=products,
         ws_url=os.environ.get("COINBASE_WS_URL", "wss://ws-feed.exchange.coinbase.com"),
-        rest_url=os.environ.get(
-            "COINBASE_REST_URL", "https://api.exchange.coinbase.com"
-        ),
+        rest_url=os.environ.get("COINBASE_REST_URL", "https://api.exchange.coinbase.com"),
         capture_dir=Path(os.environ.get("CAPTURE_DIR", "data/capture")),
     )
-    logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
-    )
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     if args.mode == "live":
-        dsn = os.environ.get(
-            "PG_DSN", "postgresql://streamagg@localhost:5432/streamagg"
-        )
+        dsn = os.environ.get("PG_DSN", "postgresql://streamagg@localhost:5432/streamagg")
         live(replace(feed, report=_reporter(dsn)))
     else:
         replay(feed, args.file, dict(args.hold))

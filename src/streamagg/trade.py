@@ -112,9 +112,7 @@ def _micros(value: datetime) -> str:
 
 
 def parse_trade(raw: str | bytes) -> Trade:
-    obj = _object(
-        raw, ("product_id", "trade_id", "price", "size", "time", "received_at", "src")
-    )
+    obj = _object(raw, ("product_id", "trade_id", "price", "size", "time", "received_at", "src"))
     if obj["src"] not in SOURCES:
         raise TradeError(f"src: expected one of {sorted(SOURCES)}, got {obj['src']!r}")
     return Trade(
@@ -151,9 +149,7 @@ def parse_agg(raw: str | bytes) -> Agg:
     obj = _object(raw, Agg.__slots__)
     window_start = _instant(obj, "window_start")
     if window_start != _minute(window_start):
-        raise TradeError(
-            f"window_start: expected whole minute, got {obj['window_start']!r}"
-        )
+        raise TradeError(f"window_start: expected whole minute, got {obj['window_start']!r}")
     agg = Agg(
         product_id=_product(obj),
         window_start=window_start,
@@ -192,9 +188,7 @@ def fold(trades: Iterable[Trade]) -> Agg:
     window_start = _minute(first.time)
     for t in ordered:
         if t.product_id != first.product_id or _minute(t.time) != window_start:
-            raise TradeError(
-                f"fold: trade {t.trade_id} is outside ({first.product_id}, {window_start.isoformat()})"
-            )
+            raise TradeError(f"fold: trade {t.trade_id} is outside ({first.product_id}, {window_start.isoformat()})")
     volume = Decimal(0)
     notional = Decimal(0)
     for t in ordered:

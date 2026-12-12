@@ -43,7 +43,9 @@ LATENCY_SQL = (
     "copy (select extract(epoch from first_seen_at), extract(epoch from window_start)"
     " from serve.agg_1m where source = 'stream') to stdout with csv"
 )
-CONFLICT_SQL = "copy (select coalesce(sum(value), 0) from ops.metric where name = 'serve_version_conflict') to stdout with csv"
+CONFLICT_SQL = (
+    "copy (select coalesce(sum(value), 0) from ops.metric where name = 'serve_version_conflict') to stdout with csv"
+)
 PROGRESS_SQL = (
     "copy (select count(*), coalesce(sum(trade_count), 0), coalesce(max(updated_at)::text, '')"
     " from serve.agg_1m) to stdout with csv"
@@ -83,7 +85,22 @@ def compose(*args: str) -> list[str]:
 
 
 def psql_cmd(sql: str) -> list[str]:
-    return compose("exec", "-T", "postgres", "psql", "-U", "streamagg", "-d", "streamagg", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-c", sql)
+    return compose(
+        "exec",
+        "-T",
+        "postgres",
+        "psql",
+        "-U",
+        "streamagg",
+        "-d",
+        "streamagg",
+        "-X",
+        "-q",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-c",
+        sql,
+    )
 
 
 def kill_cmds(target: str) -> tuple[list[str], list[str]]:
@@ -94,12 +111,36 @@ def kill_cmds(target: str) -> tuple[list[str], list[str]]:
 def replay_cmd(file: Path, holds: dict[str, float]) -> list[str]:
     inside = Path("/app/data") / Path(file).resolve().relative_to(ROOT / "data")
     hold = [arg for product, seconds in holds.items() for arg in ("--hold", f"{product}={seconds}")]
-    return compose("--profile", "app", "run", "--rm", "--no-deps", "ingest", "streamagg-ingest", "replay", "--file", str(inside), *hold)
+    return compose(
+        "--profile",
+        "app",
+        "run",
+        "--rm",
+        "--no-deps",
+        "ingest",
+        "streamagg-ingest",
+        "replay",
+        "--file",
+        str(inside),
+        *hold,
+    )
 
 
 def spark_cmd(day: str, cutoff: datetime, apply: bool = False) -> list[str]:
     script = "/opt/streamagg/src/streamagg/spark_oracle.py"
-    return compose("--profile", "batch", "run", "--rm", "spark", script, "--day", day, "--cutoff", cutoff.isoformat(), *(["--apply"] if apply else []))
+    return compose(
+        "--profile",
+        "batch",
+        "run",
+        "--rm",
+        "spark",
+        script,
+        "--day",
+        day,
+        "--cutoff",
+        cutoff.isoformat(),
+        *(["--apply"] if apply else []),
+    )
 
 
 def job_cmd(interval_ms: int | None = None, txn_timeout_ms: int | None = None) -> list[str]:
@@ -141,7 +182,9 @@ def compare(oracle: dict[Key, Agg], serve: dict[Key, Agg]) -> Report:
             short.append(key)
         elif got != want:
             mismatched.append(key)
-    return Report(duplicates, short, sorted(oracle.keys() - serve.keys()), mismatched, sorted(serve.keys() - oracle.keys()))
+    return Report(
+        duplicates, short, sorted(oracle.keys() - serve.keys()), mismatched, sorted(serve.keys() - oracle.keys())
+    )
 
 
 def parse_serve_csv(text: str) -> dict[Key, Agg]:
@@ -171,7 +214,9 @@ def read_capture(path: Path) -> list[Trade]:
         return [parse_trade(line) for line in f]
 
 
-def wait(done: Callable[[], bool], what: str, sleep: Callable[[float], None], timeout_s: float = 300, step_s: float = 5) -> None:
+def wait(
+    done: Callable[[], bool], what: str, sleep: Callable[[float], None], timeout_s: float = 300, step_s: float = 5
+) -> None:
     for _ in range(int(timeout_s / step_s)):
         if done():
             return
@@ -203,7 +248,9 @@ def reset(
         wait(lambda: job_status(client).state in TERMINAL, "job did not cancel", sleep)
     for topic in TOPICS:
         run(kafka_cmd("kafka-topics.sh", "--delete", "--if-exists", "--topic", topic))
-    wait(lambda: not set(TOPICS) & set(run(kafka_cmd("kafka-topics.sh", "--list")).split()), "topics still exist", sleep)
+    wait(
+        lambda: not set(TOPICS) & set(run(kafka_cmd("kafka-topics.sh", "--list")).split()), "topics still exist", sleep
+    )
     run(["make", "topics"])
     run(compose("exec", "-T", "jobmanager", "sh", "-c", "rm -rf /flink/checkpoints/* /flink/savepoints/*"))
     run(psql_cmd(RESET_SQL))
@@ -244,7 +291,9 @@ def run_chaos(
             took = round(time.monotonic() - began, 1)
         finally:
             with log.open("a") as f:
-                f.write(json.dumps({"seq": seq, "target": target, "ts": killed_at.isoformat(), "recovered_s": took}) + "\n")
+                f.write(
+                    json.dumps({"seq": seq, "target": target, "ts": killed_at.isoformat(), "recovered_s": took}) + "\n"
+                )
         done += 1
     return done
 
@@ -261,10 +310,18 @@ def verify(run: Run, trades: list[Trade], until: datetime) -> Report:
 def spark_exits(trades: list[Trade], until: datetime, apply: bool = False) -> dict[str, int]:
     first, last = min(t.time for t in trades).date(), (until - timedelta(minutes=1)).date()
     days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
-    return {str(d): subprocess.run(spark_cmd(str(d), until + SETTLE, apply), cwd=ROOT, check=False).returncode for d in days}
+    return {
+        str(d): subprocess.run(spark_cmd(str(d), until + SETTLE, apply), cwd=ROOT, check=False).returncode for d in days
+    }
 
 
-def wait_drained(run: Run, sleep: Callable[[float], None] = time.sleep, quiet_polls: int = 10, step_s: float = 15, timeout_s: float = 900) -> None:
+def wait_drained(
+    run: Run,
+    sleep: Callable[[float], None] = time.sleep,
+    quiet_polls: int = 10,
+    step_s: float = 15,
+    timeout_s: float = 900,
+) -> None:
     seen: list[str] = []
 
     def quiet() -> bool:
@@ -277,7 +334,21 @@ def wait_drained(run: Run, sleep: Callable[[float], None] = time.sleep, quiet_po
 def read_shift(run: Run) -> float:
     lines = []
     for partition in range(6):
-        out = run(kafka_cmd("kafka-console-consumer.sh", "--topic", "trades", "--partition", str(partition), "--offset", "earliest", "--max-messages", "1", "--timeout-ms", "10000"))
+        out = run(
+            kafka_cmd(
+                "kafka-console-consumer.sh",
+                "--topic",
+                "trades",
+                "--partition",
+                str(partition),
+                "--offset",
+                "earliest",
+                "--max-messages",
+                "1",
+                "--timeout-ms",
+                "10000",
+            )
+        )
         lines += [line for line in out.splitlines() if line.startswith("{")]
     return replay_shift(lines)
 
@@ -302,7 +373,9 @@ def finish(run: Run, trades: list[Trade], with_spark: bool = True) -> int:
     report, until = settle(run, trades)
     windows = len(oracle_from_trades(trades, until))
     conflicts = float(run(psql_cmd(CONFLICT_SQL)))
-    print(f"python oracle until={until.isoformat()} windows={windows} serve_version_conflict={conflicts:g} {report.summary()}")
+    print(
+        f"python oracle until={until.isoformat()} windows={windows} serve_version_conflict={conflicts:g} {report.summary()}"
+    )
     if not windows:
         print("FAIL: the oracle has 0 windows, so a zero-difference report proves nothing")
     for name in ("duplicates", "short", "missing", "mismatched", "extra"):
@@ -335,7 +408,9 @@ def cmd_chaos(args: argparse.Namespace) -> int:
     trades = read_capture(args.file)
     schedule = kill_schedule(args.seed, args.n, args.min_gap, args.max_gap)
     if sum(k.delay_s for k in schedule) > 0.8 * span_s(trades):
-        print(f"capture spans {span_s(trades):.0f}s, kill delays need {sum(k.delay_s for k in schedule):.0f}s: use a longer capture or smaller gaps")
+        print(
+            f"capture spans {span_s(trades):.0f}s, kill delays need {sum(k.delay_s for k in schedule):.0f}s: use a longer capture or smaller gaps"
+        )
         return 2
     with httpx.Client(base_url=FLINK_URL, timeout=10) as client:
         reset(sh, client)
@@ -375,7 +450,9 @@ def main(argv: list[str] | None = None) -> int:
     latency_args = modes.add_parser("latency")
     slice_args = modes.add_parser("slice")
     slice_args.add_argument("--minutes", type=float, required=True)
-    slice_args.add_argument("--start", type=datetime.fromisoformat, help="event-time start, ISO 8601 with zone; default the first trade")
+    slice_args.add_argument(
+        "--start", type=datetime.fromisoformat, help="event-time start, ISO 8601 with zone; default the first trade"
+    )
     for p in (replay_args, chaos_args, verify_args, latency_args, slice_args):
         p.add_argument("file", type=Path)
     chaos_args.add_argument("--n", type=int, default=20)

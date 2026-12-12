@@ -20,9 +20,7 @@ CHECKPOINTS = {
 ROUTES = {
     "/jobs/j1/checkpoints": CHECKPOINTS,
     "/jobs/j1": {"vertices": [{"id": "vw", "name": "TumblingEventTimeWindows -> Map"}]},
-    "/jobs/j1/vertices/vw/watermarks": [
-        {"id": "0.currentInputWatermark", "value": str(NOW_MS - 30_000)}
-    ],
+    "/jobs/j1/vertices/vw/watermarks": [{"id": "0.currentInputWatermark", "value": str(NOW_MS - 30_000)}],
 }
 
 
@@ -37,9 +35,7 @@ def flink(jobs: list[dict], down: bool = False) -> httpx.Client:
     return httpx.Client(transport=httpx.MockTransport(handler), base_url="http://flink")
 
 
-def watch(
-    client: httpx.Client, recorded: list[Recorded] | None = None
-) -> tuple[Watch, FakeStore]:
+def watch(client: httpx.Client, recorded: list[Recorded] | None = None) -> tuple[Watch, FakeStore]:
     store, clock = FakeStore(), FakeClock()
     ends = {"BTC-USD": T0 - timedelta(seconds=30)}
     return (
@@ -64,9 +60,7 @@ def values(store: FakeStore) -> dict[str, float]:
     return {m[0]: m[3] for m in store.metrics if not m[1]}
 
 
-def test_healthy_tick_writes_every_metric_and_alerts_on_slow_checkpoint_and_empty_product() -> (
-    None
-):
+def test_healthy_tick_writes_every_metric_and_alerts_on_slow_checkpoint_and_empty_product() -> None:
     w, store = watch(flink([JOB]))
     tick(w)
     assert values(store) == {
@@ -80,9 +74,7 @@ def test_healthy_tick_writes_every_metric_and_alerts_on_slow_checkpoint_and_empt
         "stuck_records": 0.0,
         "late_trades_10m": 2.0,
     }
-    assert [
-        (m[1]["product_id"], m[3]) for m in store.metrics if m[0] == "freshness_s"
-    ] == [("BTC-USD", 30.0)]
+    assert [(m[1]["product_id"], m[3]) for m in store.metrics if m[0] == "freshness_s"] == [("BTC-USD", 30.0)]
     fired = [(a.name, a.labels.get("product_id"), a.severity) for a in store.alerts]
     assert fired == [
         ("checkpoint_duration_p99_ms", None, "page"),
@@ -122,9 +114,7 @@ def test_tick_pages_on_a_recorded_serve_conflict_and_dq_violation() -> None:
         Recorded("serve_version_conflict", {}, at(5), 2.0),
         Recorded("dq_violations", {"check": "agg_gap"}, at(3600), 1.0),
     ]
-    assert alerts_for(recorded, "serve_version_conflict") == [
-        ("serve_version_conflict", "page", "firing")
-    ]
+    assert alerts_for(recorded, "serve_version_conflict") == [("serve_version_conflict", "page", "firing")]
     assert alerts_for(recorded, "dq_violations") == [("dq_violations", "page", "firing")]
 
 
@@ -139,9 +129,7 @@ def test_tick_stays_quiet_on_a_clean_dq_run_and_a_zero_gap() -> None:
 
 
 def test_a_recorded_ingest_gap_pages_after_the_ten_second_hold() -> None:
-    w, store = watch(
-        flink([JOB]), [Recorded("ingest_gap", {"product_id": "BTC-USD"}, at(0), 3.0)]
-    )
+    w, store = watch(flink([JOB]), [Recorded("ingest_gap", {"product_id": "BTC-USD"}, at(0), 3.0)])
     tick(w)
     assert not [a for a in store.alerts if a.name == "ingest_gap"]
     w.clock.advance(10)

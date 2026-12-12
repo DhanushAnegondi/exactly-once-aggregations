@@ -31,9 +31,7 @@ AGG_EXAMPLE = (
 )
 
 
-def make_trade(
-    trade_id, price, size, time="2026-12-12T07:32:10.000000Z", product="ETH-USD"
-):
+def make_trade(trade_id, price, size, time="2026-12-12T07:32:10.000000Z", product="ETH-USD"):
     return parse_trade(
         json.dumps(
             {

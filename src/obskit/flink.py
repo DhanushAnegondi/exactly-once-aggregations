@@ -49,11 +49,7 @@ def checkpoint_stats(client: httpx.Client, jid: str, now: datetime) -> Checkpoin
     body = _get(client, f"/jobs/{jid}/checkpoints")
     summary = body["summary"]
     since_ms = (now - CHECKPOINT_FAILURE_WINDOW).timestamp() * 1000
-    failed = sum(
-        1
-        for c in body["history"]
-        if c["status"] == "FAILED" and c["trigger_timestamp"] >= since_ms
-    )
+    failed = sum(1 for c in body["history"] if c["status"] == "FAILED" and c["trigger_timestamp"] >= since_ms)
     return CheckpointStats(
         duration_p99_ms=_number(summary["end_to_end_duration"]["p99"]),
         size_bytes=_number(summary["checkpointed_size"]["max"]),
@@ -81,4 +77,3 @@ def watermark_lag_s(client: httpx.Client, jid: str, now: datetime) -> float | No
     if not marks or min(marks) == NO_WATERMARK:
         return None
     return now.timestamp() - min(marks) / 1000
-

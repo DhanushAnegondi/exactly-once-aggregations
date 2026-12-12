@@ -132,9 +132,7 @@ def test_webhook_posts_the_alert_as_json() -> None:
 
 
 @pytest.mark.parametrize("fail", ["status", "connect"])
-def test_webhook_failure_is_logged_without_the_url(
-    fail: str, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_webhook_failure_is_logged_without_the_url(fail: str, caplog: pytest.LogCaptureFixture) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if fail == "connect":
             raise httpx.ConnectError(f"cannot reach {request.url}")

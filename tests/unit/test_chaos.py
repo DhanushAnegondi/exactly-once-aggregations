@@ -27,7 +27,9 @@ KEY_ETH_10 = ("ETH-USD", datetime(2026, 12, 12, 10, 0, tzinfo=UTC))
 
 
 def trade(product, trade_id, price, size, second, minute=0):
-    when = datetime(2026, 12, 12, 10, minute, 0, tzinfo=UTC).replace(second=int(second), microsecond=int(second % 1 * 1_000_000))
+    when = datetime(2026, 12, 12, 10, minute, 0, tzinfo=UTC).replace(
+        second=int(second), microsecond=int(second % 1 * 1_000_000)
+    )
     return Trade(product, trade_id, Decimal(price), Decimal(size), when, when, "replay")
 
 
@@ -84,7 +86,9 @@ def flink(job_states=("RUNNING", "CANCELED", "RUNNING"), checkpoint_ids=None):
         if request.url.path == "/jobs/overview":
             if request.method == "GET":
                 last["state"] = next(states, last["state"])
-            return httpx.Response(200, json={"jobs": [{"jid": "j1", "name": "agg", "state": last["state"], "start-time": 1}]})
+            return httpx.Response(
+                200, json={"jobs": [{"jid": "j1", "name": "agg", "state": last["state"], "start-time": 1}]}
+            )
         if request.method == "PATCH":
             return httpx.Response(202, json={})
         if request.url.path == "/jobs/j1/checkpoints":
@@ -111,14 +115,28 @@ def test_oracle_folds_each_product_minute_and_drops_windows_still_open():
     assert full == {
         KEY_BTC_10: agg(),
         KEY_BTC_11: agg(
-            window_start=KEY_BTC_11[1], trade_count=1, volume=Decimal(1), notional=Decimal(50),
-            open_price=Decimal(50), high_price=Decimal(50), low_price=Decimal(50), close_price=Decimal(50),
-            first_trade_id=4, last_trade_id=4,
+            window_start=KEY_BTC_11[1],
+            trade_count=1,
+            volume=Decimal(1),
+            notional=Decimal(50),
+            open_price=Decimal(50),
+            high_price=Decimal(50),
+            low_price=Decimal(50),
+            close_price=Decimal(50),
+            first_trade_id=4,
+            last_trade_id=4,
         ),
         KEY_ETH_10: agg(
-            product_id="ETH-USD", trade_count=1, volume=Decimal(5), notional=Decimal(50),
-            open_price=Decimal(10), high_price=Decimal(10), low_price=Decimal(10), close_price=Decimal(10),
-            first_trade_id=7, last_trade_id=7,
+            product_id="ETH-USD",
+            trade_count=1,
+            volume=Decimal(5),
+            notional=Decimal(50),
+            open_price=Decimal(10),
+            high_price=Decimal(10),
+            low_price=Decimal(10),
+            close_price=Decimal(10),
+            first_trade_id=7,
+            last_trade_id=7,
         ),
     }
     closed = chaos.oracle_from_trades(TRADES, until=datetime(2026, 12, 12, 10, 1, tzinfo=UTC))
@@ -145,19 +163,32 @@ def test_compare_calls_a_count_below_the_oracle_short_not_duplicate():
 
 
 def test_compare_separates_missing_windows_from_extra_windows():
-    report = chaos.compare({KEY_BTC_10: agg(), KEY_ETH_10: agg(product_id="ETH-USD")}, {KEY_BTC_10: agg(), KEY_BTC_11: agg()})
+    report = chaos.compare(
+        {KEY_BTC_10: agg(), KEY_ETH_10: agg(product_id="ETH-USD")}, {KEY_BTC_10: agg(), KEY_BTC_11: agg()}
+    )
     assert report == chaos.Report([], [], [KEY_ETH_10], [], [KEY_BTC_11])
 
 
 def test_compare_flags_equal_count_with_a_different_value():
-    for field in ("volume", "notional", "open_price", "high_price", "low_price", "close_price", "first_trade_id", "last_trade_id"):
+    for field in (
+        "volume",
+        "notional",
+        "open_price",
+        "high_price",
+        "low_price",
+        "close_price",
+        "first_trade_id",
+        "last_trade_id",
+    ):
         wrong = agg(**{field: getattr(agg(), field) + 1})
         assert chaos.compare({KEY_BTC_10: agg()}, {KEY_BTC_10: wrong}).mismatched == [KEY_BTC_10], field
 
 
 def test_serve_csv_rows_become_aggs_keyed_by_utc_window():
     text = "BTC-USD,2026-12-12 10:00:00,3,6.00000000,580.0000000000000000,100.0,110.0,90.0,90.0,1,3\n"
-    assert chaos.parse_serve_csv(text) == {KEY_BTC_10: agg(volume=Decimal("6.00000000"), notional=Decimal("580.0000000000000000"))}
+    assert chaos.parse_serve_csv(text) == {
+        KEY_BTC_10: agg(volume=Decimal("6.00000000"), notional=Decimal("580.0000000000000000"))
+    }
     assert chaos.parse_serve_csv("") == {}
 
 
@@ -243,7 +274,10 @@ def test_replay_refuses_a_capture_outside_the_data_directory():
 def test_reset_stops_the_apps_before_touching_topics_and_starts_the_job_then_serve_last():
     run = FakeRun()
     chaos.reset(run, flink(), interval_ms=10000, sleep=lambda s: None)
-    order = [run.index(n) for n in ("stop ingest serve watch", "--delete", "make topics", "truncate", "make job", "up -d --no-deps serve")]
+    order = [
+        run.index(n)
+        for n in ("stop ingest serve watch", "--delete", "make topics", "truncate", "make job", "up -d --no-deps serve")
+    ]
     assert order == sorted(order)
     assert run.index("CHECKPOINT_INTERVAL_MS=10000") == run.index("make job")
     joined = [" ".join(c) for c in run.cmds]
@@ -297,11 +331,11 @@ def test_chaos_fails_loudly_when_the_job_never_recovers(tmp_path):
 
 
 TXN_LIST = (
-        "TransactionalId\tCoordinator\tProducerId\tTransactionState\t\n"
-        "streamagg-agg1m-0-12    \t0\t4001\tOngoing    \t\n"
-        "streamagg-agg1m-0-11    \t0\t4001\tCompleteCommit\t\n"
-        "streamagg-late-0-4      \t0\t4002\tPrepareCommit\t\n"
-        "other-1                 \t0\t4003\tOngoing    \t"
+    "TransactionalId\tCoordinator\tProducerId\tTransactionState\t\n"
+    "streamagg-agg1m-0-12    \t0\t4001\tOngoing    \t\n"
+    "streamagg-agg1m-0-11    \t0\t4001\tCompleteCommit\t\n"
+    "streamagg-late-0-4      \t0\t4002\tPrepareCommit\t\n"
+    "other-1                 \t0\t4003\tOngoing    \t"
 )
 
 
@@ -311,8 +345,8 @@ def test_pending_transactions_are_the_sink_ids_not_yet_committed():
 
 
 DESCRIBE = (
-        "CoordinatorId\tTransactionalId\tProducerId\tProducerEpoch\tTransactionState\tTransactionTimeoutMs\t\n"
-        "0\tstreamagg-agg1m-0-12\t4001\t{epoch}\tOngoing\t900000\tNone\tNone"
+    "CoordinatorId\tTransactionalId\tProducerId\tProducerEpoch\tTransactionState\tTransactionTimeoutMs\t\n"
+    "0\tstreamagg-agg1m-0-12\t4001\t{epoch}\tOngoing\t900000\tNone\tNone"
 )
 
 
@@ -401,7 +435,9 @@ def test_savepoint_path_is_read_from_the_stop_output_and_conflicts_must_be_zero(
     clean = chaos.Report([], [], [], [], [])
     assert drill.verdict_clean("savepoint_redeploy", clean, conflicts=0).startswith("PASS")
     assert drill.verdict_clean("savepoint_redeploy", clean, conflicts=2).startswith("FAIL")
-    assert drill.verdict_clean("savepoint_redeploy", chaos.Report([KEY_BTC_10], [], [], [], []), conflicts=0).startswith("FAIL")
+    assert drill.verdict_clean(
+        "savepoint_redeploy", chaos.Report([KEY_BTC_10], [], [], [], []), conflicts=0
+    ).startswith("FAIL")
 
 
 SERVE_CSV = (
@@ -471,7 +507,15 @@ def test_finish_fails_when_a_spark_oracle_day_exits_non_zero_and_skips_spark_on_
 
 
 def test_spark_oracle_runs_once_per_day_with_the_cutoff_ten_minutes_after_the_window_bound(spark):
-    first = Trade("BTC-USD", 1, Decimal(1), Decimal(1), datetime(2026, 12, 12, 23, 50, tzinfo=UTC), datetime(2026, 12, 12, 23, 50, tzinfo=UTC), "replay")
+    first = Trade(
+        "BTC-USD",
+        1,
+        Decimal(1),
+        Decimal(1),
+        datetime(2026, 12, 12, 23, 50, tzinfo=UTC),
+        datetime(2026, 12, 12, 23, 50, tzinfo=UTC),
+        "replay",
+    )
     spark.codes["2026-12-13"] = 3
     exits = chaos.spark_exits([first], datetime(2026, 12, 13, 0, 30, tzinfo=UTC))
     assert exits == {"2026-12-12": 0, "2026-12-13": 3}
@@ -532,7 +576,9 @@ def test_watermark_ms_waits_for_the_first_watermark_instead_of_crashing():
     def handler(request):
         path = request.url.path
         if path == "/jobs/overview":
-            return httpx.Response(200, json={"jobs": [{"jid": "j1", "name": "streamagg", "state": "RUNNING", "start-time": 1}]})
+            return httpx.Response(
+                200, json={"jobs": [{"jid": "j1", "name": "streamagg", "state": "RUNNING", "start-time": 1}]}
+            )
         if path == "/jobs/j1":
             return httpx.Response(200, json={"vertices": [{"id": "vw", "name": "TumblingEventTimeWindows -> Map"}]})
         return httpx.Response(200, json=[{"id": "0.currentInputWatermark", "value": next(marks)}])
@@ -562,7 +608,9 @@ def test_idle_partition_fails_when_the_watermark_trails_the_replay_by_a_minute_o
     assert drill.idle_partition_verdict((1000, 71000), (5, 9), (20.0, 60.0), clean).startswith("FAIL")
     assert drill.idle_partition_verdict((1000, 1000), (5, 9), (20.0, 20.0), clean).startswith("FAIL")
     assert drill.idle_partition_verdict((1000, 71000), (5, 5), (20.0, 20.0), clean).startswith("FAIL")
-    assert drill.idle_partition_verdict((1000, 71000), (5, 9), (20.0, 20.0), chaos.Report([KEY_BTC_10], [], [], [], [])).startswith("FAIL")
+    assert drill.idle_partition_verdict(
+        (1000, 71000), (5, 9), (20.0, 20.0), chaos.Report([KEY_BTC_10], [], [], [], [])
+    ).startswith("FAIL")
 
 
 def test_watermark_ms_returns_the_fresh_read_not_the_stale_one_the_async_metric_fetcher_serves_first():
@@ -571,7 +619,9 @@ def test_watermark_ms_returns_the_fresh_read_not_the_stale_one_the_async_metric_
     def handler(request):
         path = request.url.path
         if path == "/jobs/overview":
-            return httpx.Response(200, json={"jobs": [{"jid": "j1", "name": "streamagg", "state": "RUNNING", "start-time": 1}]})
+            return httpx.Response(
+                200, json={"jobs": [{"jid": "j1", "name": "streamagg", "state": "RUNNING", "start-time": 1}]}
+            )
         if path == "/jobs/j1":
             return httpx.Response(200, json={"vertices": [{"id": "vw", "name": "TumblingEventTimeWindows -> Map"}]})
         return httpx.Response(200, json=[{"id": "0.currentInputWatermark", "value": next(marks)}])
@@ -593,7 +643,11 @@ def test_old_taskmanager_log_is_read_only_from_the_taskmanager_since_the_pause()
 
 
 def test_txn_epochs_describes_only_the_newest_agg_sink_ids_not_every_id_the_broker_remembers():
-    listing = TXN_LIST.splitlines()[0] + "\n" + "\n".join(f"streamagg-agg1m-0-{i}\t0\t4001\tCompleteCommit\t" for i in (9, 300, 12, 299, 296, 298, 297, 2))
+    listing = (
+        TXN_LIST.splitlines()[0]
+        + "\n"
+        + "\n".join(f"streamagg-agg1m-0-{i}\t0\t4001\tCompleteCommit\t" for i in (9, 300, 12, 299, 296, 298, 297, 2))
+    )
     described = []
 
     def run(cmd):
@@ -602,7 +656,13 @@ def test_txn_epochs_describes_only_the_newest_agg_sink_ids_not_every_id_the_brok
         described.append(cmd[-1])
         return DESCRIBE.replace("streamagg-agg1m-0-12", cmd[-1]).format(epoch=3)
 
-    assert list(drill.txn_epochs(run)) == ["streamagg-agg1m-0-300", "streamagg-agg1m-0-299", "streamagg-agg1m-0-298", "streamagg-agg1m-0-297", "streamagg-agg1m-0-296"]
+    assert list(drill.txn_epochs(run)) == [
+        "streamagg-agg1m-0-300",
+        "streamagg-agg1m-0-299",
+        "streamagg-agg1m-0-298",
+        "streamagg-agg1m-0-297",
+        "streamagg-agg1m-0-296",
+    ]
     described.clear()
     assert drill.txn_epochs(run, ["streamagg-agg1m-0-299"]) == {"streamagg-agg1m-0-299": 3}
     assert described == ["streamagg-agg1m-0-299"]
@@ -640,12 +700,16 @@ def latency_cli(monkeypatch, tmp_path, drained):
 
     def launch(latency_csv):
         monkeypatch.setattr(chaos, "sh", FakeRun({"first_seen_at": latency_csv}))
-        return chaos.cmd_latency(argparse.Namespace(file=tmp_path / "cap.jsonl.gz", intervals=[5000, 10000], out=out)), out.read_text().splitlines()
+        return chaos.cmd_latency(
+            argparse.Namespace(file=tmp_path / "cap.jsonl.gz", intervals=[5000, 10000], out=out)
+        ), out.read_text().splitlines()
 
     return launch
 
 
-def test_latency_command_fails_and_stops_when_an_interval_serves_no_windows_as_a_metaspace_dead_taskmanager_left_it(latency_cli):
+def test_latency_command_fails_and_stops_when_an_interval_serves_no_windows_as_a_metaspace_dead_taskmanager_left_it(
+    latency_cli,
+):
     code, lines = latency_cli("")
     assert code == 1
     assert [json.loads(line)["windows"] for line in lines] == [0]
@@ -715,7 +779,12 @@ def test_txn_timeout_pauses_once_agg_1m_holds_an_open_transaction_and_lists_it_w
     run = txn_drill.run
     line = drill.txn_timeout(None, Path("capture.jsonl.gz"), 60000)
     assert line.startswith("PASS txn_timeout") and "streamagg-agg1m-0-12" in line and "tm=unpaused" in line
-    assert run.index("stuck_records 3") < run.index("pause taskmanager") < run.index("kafka-transactions.sh") < run.index("unpause taskmanager")
+    assert (
+        run.index("stuck_records 3")
+        < run.index("pause taskmanager")
+        < run.index("kafka-transactions.sh")
+        < run.index("unpause taskmanager")
+    )
     assert not any(c[-2:] == ["kill", "taskmanager"] for c in run.cmds)
 
 
@@ -784,10 +853,14 @@ def test_zombie_taskmanager_silenced_still_fails_without_an_epoch_bump_or_with_a
 
 
 def late_burst_line(monkeypatch, apply_exit, check_exit=0, hold_s=1200):
-    monkeypatch.setattr(drill, "start", lambda client, file, holds: ([trade("DOGE-USD", 1, "0.1", "1", 0)], FakeReplay()))
+    monkeypatch.setattr(
+        drill, "start", lambda client, file, holds: ([trade("DOGE-USD", 1, "0.1", "1", 0)], FakeReplay())
+    )
     monkeypatch.setattr(chaos, "settle", lambda run, trades: (CLEAN, datetime(2026, 12, 12, 11, 0, tzinfo=UTC)))
     monkeypatch.setattr(drill, "late_records", lambda run: 6)
-    monkeypatch.setattr(chaos, "spark_exits", lambda trades, until, apply=False: {"2026-12-12": apply_exit if apply else check_exit})
+    monkeypatch.setattr(
+        chaos, "spark_exits", lambda trades, until, apply=False: {"2026-12-12": apply_exit if apply else check_exit}
+    )
     return drill.late_burst(None, Path("capture.jsonl.gz"), hold_s)
 
 
@@ -815,10 +888,14 @@ def test_t5_settled_waits_for_a_completed_checkpoint_after_the_restore_before_a_
 
     def handler(request):
         if request.url.path == "/jobs/overview":
-            return httpx.Response(200, json={"jobs": [{"jid": "new", "name": "agg", "state": "RUNNING", "start-time": 2}]})
+            return httpx.Response(
+                200, json={"jobs": [{"jid": "new", "name": "agg", "state": "RUNNING", "start-time": 2}]}
+            )
         calls.append(request.url.path)
         completed = {"id": 396} if len(calls) >= 3 else None
-        return httpx.Response(200, json={"latest": {"restored": {"id": 395, "external_path": "file:/sp"}, "completed": completed}})
+        return httpx.Response(
+            200, json={"latest": {"restored": {"id": 395, "external_path": "file:/sp"}, "completed": completed}}
+        )
 
     monkeypatch.setattr(t5.time, "sleep", lambda s: None)
     client = httpx.Client(base_url="http://flink", transport=httpx.MockTransport(handler))

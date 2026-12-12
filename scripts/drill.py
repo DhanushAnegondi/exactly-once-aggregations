@@ -28,7 +28,9 @@ AGG_TOPIC = "agg_1m"
 HOST_BOOTSTRAP = "127.0.0.1:9092"
 STANDBY_UP = compose("--profile", "drill", "up", "-d", "--no-deps", "taskmanager-standby")
 WINDOWS_SQL = "copy (select count(*) from serve.agg_1m) to stdout with csv"
-SELF_CANCEL = re.compile(r"The heartbeat of JobManager with id \S+ timed out\..*Triggering cancellation of task", re.DOTALL)
+SELF_CANCEL = re.compile(
+    r"The heartbeat of JobManager with id \S+ timed out\..*Triggering cancellation of task", re.DOTALL
+)
 
 
 def verdict(name: str, ok: bool, evidence: str) -> str:
@@ -65,7 +67,9 @@ def expiry_case(timeout_ms: int, down_ms: int) -> bool:
     return down_ms > timeout_ms
 
 
-def txn_timeout_verdict(pending: list[str], report: Report, down_ms: int, timeout_ms: int, covered_ms: tuple[float, float]) -> str:
+def txn_timeout_verdict(
+    pending: list[str], report: Report, down_ms: int, timeout_ms: int, covered_ms: tuple[float, float]
+) -> str:
     if not pending:
         return verdict("txn_timeout", False, "void, no pending transaction caught, repeat")
     lo, hi = covered_ms
@@ -74,7 +78,11 @@ def txn_timeout_verdict(pending: list[str], report: Report, down_ms: int, timeou
     expired = expiry_case(timeout_ms, down_ms)
     ok = not (outside or report.duplicates or report.mismatched or report.extra) if expired else report.ok
     case = "expiry" if expired else "no_expiry"
-    return verdict("txn_timeout", ok, f"case={case} pending={pending} down_ms={down_ms} timeout_ms={timeout_ms} lost_outside_pending_interval={len(outside)} {report.summary()}")
+    return verdict(
+        "txn_timeout",
+        ok,
+        f"case={case} pending={pending} down_ms={down_ms} timeout_ms={timeout_ms} lost_outside_pending_interval={len(outside)} {report.summary()}",
+    )
 
 
 def pending_window_ends_ms(log_end, stable) -> list[float]:
@@ -95,7 +103,9 @@ def replay_lag_s(base: datetime, began_s: float, now_s: float, wm_ms: float) -> 
     return base.timestamp() + now_s - began_s - wm_ms / 1000
 
 
-def idle_partition_verdict(wms: tuple[float, float], rows: tuple[float, float], lags: tuple[float, float], report: Report) -> str:
+def idle_partition_verdict(
+    wms: tuple[float, float], rows: tuple[float, float], lags: tuple[float, float], report: Report
+) -> str:
     ok = wms[1] > wms[0] and rows[1] > rows[0] and max(lags) < WATERMARK_LAG_LIMIT_S and report.ok
     evidence = f"watermark_advance_ms={wms[1] - wms[0]:.0f} watermark_lag_s={lags[0]:.1f},{lags[1]:.1f} windows {rows[0]:g}->{rows[1]:g} {report.summary()}"
     return verdict("idle_partition", ok, evidence)
@@ -104,11 +114,19 @@ def idle_partition_verdict(wms: tuple[float, float], rows: tuple[float, float], 
 def late_burst_verdict(hold_s: float, late_records: int, check_exit: int, apply_exit: int = 0) -> str:
     expect_late = hold_s > ALLOWED_LATENESS_S
     ok = (late_records > 0) == expect_late and check_exit == 0 and apply_exit == 0
-    return verdict("late_burst", ok, f"hold_s={hold_s:g} trades_late={late_records} apply_exit={apply_exit} oracle_check_exit={check_exit}")
+    return verdict(
+        "late_burst",
+        ok,
+        f"hold_s={hold_s:g} trades_late={late_records} apply_exit={apply_exit} oracle_check_exit={check_exit}",
+    )
 
 
 def silenced_by(log: str) -> str:
-    found = [name for name, hit in (("fenced", "ProducerFencedException" in log), ("self_cancel", bool(SELF_CANCEL.search(log)))) if hit]
+    found = [
+        name
+        for name, hit in (("fenced", "ProducerFencedException" in log), ("self_cancel", bool(SELF_CANCEL.search(log))))
+        if hit
+    ]
     return ",".join(found) or "none"
 
 
@@ -121,14 +139,29 @@ def savepoint_path(out: str) -> str:
 
 def txn_epochs(run: Run, ids: list[str] | None = None) -> dict[str, int]:
     if ids is None:
-        listed = [line.split()[0] for line in run(kafka_cmd("kafka-transactions.sh", "list")).splitlines()[1:] if line.strip()]
+        listed = [
+            line.split()[0] for line in run(kafka_cmd("kafka-transactions.sh", "list")).splitlines()[1:] if line.strip()
+        ]
         agg = [i for i in listed if i.startswith(AGG_TXN_PREFIX)]
         ids = sorted(agg, key=lambda i: int(i.rsplit("-", 1)[1]), reverse=True)[:NEWEST_TXN_IDS]
-    return parse_epochs("\n".join(run(kafka_cmd("kafka-transactions.sh", "describe", "--transactional-id", i)) for i in ids))
+    return parse_epochs(
+        "\n".join(run(kafka_cmd("kafka-transactions.sh", "describe", "--transactional-id", i)) for i in ids)
+    )
 
 
 def late_records(run: Run) -> int:
-    out = run(kafka_cmd("kafka-console-consumer.sh", "--topic", "trades_late", "--from-beginning", "--timeout-ms", "15000", "--consumer-property", "isolation.level=read_committed"))
+    out = run(
+        kafka_cmd(
+            "kafka-console-consumer.sh",
+            "--topic",
+            "trades_late",
+            "--from-beginning",
+            "--timeout-ms",
+            "15000",
+            "--consumer-property",
+            "isolation.level=read_committed",
+        )
+    )
     return sum(line.startswith("{") for line in out.splitlines())
 
 
@@ -160,10 +193,18 @@ def taskmanagers(client: httpx.Client) -> int:
 def new_checkpoint(client: httpx.Client, sleep: Callable[[float], None] = time.sleep) -> None:
     jid = job_status(client).jid
     first = chaos.completed_checkpoint(client, jid)
-    chaos.wait(lambda: chaos.completed_checkpoint(client, jid) > first, "no new checkpoint", sleep, timeout_s=600, step_s=0.5)
+    chaos.wait(
+        lambda: chaos.completed_checkpoint(client, jid) > first, "no new checkpoint", sleep, timeout_s=600, step_s=0.5
+    )
 
 
-def start(client: httpx.Client, file: Path, holds: dict[str, float], interval_ms: int | None = None, txn_timeout_ms: int | None = None):
+def start(
+    client: httpx.Client,
+    file: Path,
+    holds: dict[str, float],
+    interval_ms: int | None = None,
+    txn_timeout_ms: int | None = None,
+):
     chaos.reset(sh, client, interval_ms, txn_timeout_ms=txn_timeout_ms)
     return chaos.read_capture(file), chaos.start_replay(file, holds)
 
@@ -188,7 +229,9 @@ def zombie_taskmanager(client: httpx.Client, file: Path, pause_s: float = 90) ->
     before = txn_epochs(sh)
     if not before:
         replay.wait()
-        return verdict("zombie_taskmanager", False, "epoch read before the pause is empty, no agg sink transactional id to compare")
+        return verdict(
+            "zombie_taskmanager", False, "epoch read before the pause is empty, no agg sink transactional id to compare"
+        )
     paused_at = datetime.now(UTC).isoformat()
     sh(compose("pause", "taskmanager"))
     time.sleep(pause_s)
@@ -201,7 +244,11 @@ def zombie_taskmanager(client: httpx.Client, file: Path, pause_s: float = 90) ->
     replay.wait()
     report, _ = chaos.settle(sh, trades)
     ok = epoch_bumped(before, after) and report.ok and silenced != "none"
-    return verdict("zombie_taskmanager", ok, f"epochs {before} -> {after} zombie_silenced_by={silenced} fenced_log_lines={log.count('ProducerFencedException')} {report.summary()}")
+    return verdict(
+        "zombie_taskmanager",
+        ok,
+        f"epochs {before} -> {after} zombie_silenced_by={silenced} fenced_log_lines={log.count('ProducerFencedException')} {report.summary()}",
+    )
 
 
 def txn_timeout(client: httpx.Client, file: Path, timeout_ms: float = 60000, down_s: float = 180) -> str:
@@ -211,7 +258,13 @@ def txn_timeout(client: httpx.Client, file: Path, timeout_ms: float = 60000, dow
     log_end, stable = kafka.read_uncommitted(HOST_BOOTSTRAP), kafka.read_committed(HOST_BOOTSTRAP)
     new_checkpoint(client)
     try:
-        chaos.wait(lambda: kafka.stuck_records(log_end, stable, AGG_TOPIC) > 0, "no open agg_1m transaction with data", time.sleep, timeout_s=300, step_s=0.2)
+        chaos.wait(
+            lambda: kafka.stuck_records(log_end, stable, AGG_TOPIC) > 0,
+            "no open agg_1m transaction with data",
+            time.sleep,
+            timeout_s=300,
+            step_s=0.2,
+        )
     except TimeoutError:
         replay.wait()
         return verdict("txn_timeout", False, "void, agg_1m never held an open transaction with data, repeat")
@@ -249,7 +302,9 @@ def savepoint_redeploy(client: httpx.Client, file: Path) -> str:
     trades, replay = start(client, file, {})
     new_checkpoint(client)
     jid = job_status(client).jid
-    path = savepoint_path(sh(compose("exec", "-T", "jobmanager", "flink", "stop", "--savepointPath", "file:///flink/savepoints", jid)))
+    path = savepoint_path(
+        sh(compose("exec", "-T", "jobmanager", "flink", "stop", "--savepointPath", "file:///flink/savepoints", jid))
+    )
     sh(["make", "job", f"CHECKPOINT={path}"])
     chaos.wait(lambda: chaos.job_running(client), "job did not resume", time.sleep)
     replay.wait()
@@ -264,7 +319,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="drill")
     parser.add_argument("name", choices=sorted(DRILLS))
     parser.add_argument("file", type=Path)
-    parser.add_argument("--param", type=float, help="the drill's first optional argument: hold_s, pause_s, timeout_ms, hold_s")
+    parser.add_argument(
+        "--param", type=float, help="the drill's first optional argument: hold_s, pause_s, timeout_ms, hold_s"
+    )
     args = parser.parse_args(argv)
     extra = [] if args.param is None else [args.param]
     with httpx.Client(base_url=chaos.FLINK_URL, timeout=10) as client:

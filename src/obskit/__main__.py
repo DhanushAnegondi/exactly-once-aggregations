@@ -67,9 +67,7 @@ def tick(watch: Watch) -> None:
     _kafka(watch, now)
     ends = watch.window_ends()
     for product in watch.products:
-        watch.obs.observe(
-            "freshness_s", freshness_s(now, ends.get(product)), {"product_id": product}
-        )
+        watch.obs.observe("freshness_s", freshness_s(now, ends.get(product)), {"product_id": product})
     _recorded(watch.obs, watch.recorded(), now)
     watch.obs.prune()
 
@@ -77,10 +75,7 @@ def tick(watch: Watch) -> None:
 def _recorded(obs: Obs, rows: list[Recorded], now: datetime) -> None:
     for r in rows:
         value = r.value
-        if (
-            r.name in STALE_AFTER
-            and (now - r.observed_at).total_seconds() > STALE_AFTER[r.name][0]
-        ):
+        if r.name in STALE_AFTER and (now - r.observed_at).total_seconds() > STALE_AFTER[r.name][0]:
             stand_in = STALE_AFTER[r.name][1]
             if stand_in is None:
                 continue
@@ -116,9 +111,7 @@ def _flink(watch: Watch, now: datetime) -> None:
 
 def _kafka(watch: Watch, now: datetime) -> None:
     try:
-        lag = kafka.serve_lag_s(
-            watch.probe, "agg_1m", watch.next_offset(), now, PROBE_TIMEOUT_S
-        )
+        lag = kafka.serve_lag_s(watch.probe, "agg_1m", watch.next_offset(), now, PROBE_TIMEOUT_S)
         stuck = kafka.stuck_records(watch.log_end, watch.probe, "agg_1m")
         watch.late_counts.add(now, kafka.count_new(watch.late, LATE_DRAIN_TIMEOUT_S))
     except KafkaException as e:
@@ -162,9 +155,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="obskit")
     parser.add_argument("command", choices=["watch"])
     parser.parse_args()
-    logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
-    )
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     env = os.environ
     bootstrap = env.get("KAFKA_BOOTSTRAP", "localhost:9092")
     interval_s = float(env.get("OBS_INTERVAL_S", "10"))

@@ -36,19 +36,27 @@ class Fig:
         st = ' font-style="italic"' if italic else ""
         st += ' stroke="#fff" stroke-width="8" paint-order="stroke"' if halo else ""
         s = s.replace("&", "&amp;").replace("<", "&lt;")
-        self.add(f'<text x="{x}" y="{y}" font-family="{fam}" font-size="{size}" font-weight="{weight}" fill="{fill}" text-anchor="{anchor}"{st}>{s}</text>')
+        self.add(
+            f'<text x="{x}" y="{y}" font-family="{fam}" font-size="{size}" font-weight="{weight}" fill="{fill}" text-anchor="{anchor}"{st}>{s}</text>'
+        )
 
     def box(self, x, y, w, h, fill="#fff", sw=3, stroke="#000", dash=None, rx=0):
         d = f' stroke-dasharray="{dash}"' if dash else ""
-        self.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"{d}/>')
+        self.add(
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"{d}/>'
+        )
 
     def logo(self, name, x, y, s):
-        self.add(f'<image href="{logo_uri(name)}" x="{x}" y="{y}" width="{s}" height="{s}" preserveAspectRatio="xMidYMid meet"/>')
+        self.add(
+            f'<image href="{logo_uri(name)}" x="{x}" y="{y}" width="{s}" height="{s}" preserveAspectRatio="xMidYMid meet"/>'
+        )
 
     def arrow(self, pts, sw=3, dash=None):
         d = "M" + " L".join(f"{x} {y}" for x, y in pts)
         da = f' stroke-dasharray="{dash}"' if dash else ""
-        self.add(f'<path d="{d}" fill="none" stroke="#000" stroke-width="{sw}" stroke-linejoin="miter"{da} marker-end="url(#ah)"/>')
+        self.add(
+            f'<path d="{d}" fill="none" stroke="#000" stroke-width="{sw}" stroke-linejoin="miter"{da} marker-end="url(#ah)"/>'
+        )
 
     def line(self, pts, sw=3, dash=None):
         d = "M" + " L".join(f"{x} {y}" for x, y in pts)
@@ -122,14 +130,22 @@ class Fig:
             "@font-face{{font-family:Inter;font-weight:400;font-style:italic;src:url(data:font/woff2;base64,{}) format('woff2')}}"
             "@font-face{{font-family:'JetBrains Mono';font-weight:100 800;src:url(data:font/woff2;base64,{}) format('woff2')}}"
             "html,body{{margin:0;background:#fff}}svg{{display:block;max-width:100%;height:auto}}"
-        ).format(b64(INTER / "Inter-Regular.woff2"), b64(INTER / "Inter-Bold.woff2"), b64(INTER / "Inter-Italic.woff2"), b64(FONTS / "JetBrainsMono.woff2"))
-        defs = ('<defs><marker id="ah" markerWidth="16" markerHeight="16" refX="15" refY="8" orient="auto" markerUnits="userSpaceOnUse">'
-                '<path d="M0,2 L15,8 L0,14 z" fill="#000"/></marker></defs>')
+        ).format(
+            b64(INTER / "Inter-Regular.woff2"),
+            b64(INTER / "Inter-Bold.woff2"),
+            b64(INTER / "Inter-Italic.woff2"),
+            b64(FONTS / "JetBrainsMono.woff2"),
+        )
+        defs = (
+            '<defs><marker id="ah" markerWidth="16" markerHeight="16" refX="15" refY="8" orient="auto" markerUnits="userSpaceOnUse">'
+            '<path d="M0,2 L15,8 L0,14 z" fill="#000"/></marker></defs>'
+        )
         html = (
             f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{self.title}</title><style>{css}</style></head><body>'
             f'<svg id="fig" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.w} {self.h}" width="{self.w}" height="{self.h}" '
             f'role="img" aria-labelledby="{self.slug}-title {self.slug}-desc"><title id="{self.slug}-title">{self.title}</title>'
             f'<desc id="{self.slug}-desc">{self.desc}</desc>{defs}<rect width="{self.w}" height="{self.h}" fill="#ffffff"/>'
-            + "".join(self.p) + "</svg></body></html>"
+            + "".join(self.p)
+            + "</svg></body></html>"
         )
         (OUT / f"{self.slug}.html").write_text(html)

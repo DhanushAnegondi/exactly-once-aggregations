@@ -32,9 +32,7 @@ def _data_record(consumer: Any, timeout_s: float) -> Any | None:
     return message
 
 
-def serve_lag_s(
-    consumer: Any, topic: str, next_offset: int, now: datetime, timeout_s: float
-) -> float:
+def serve_lag_s(consumer: Any, topic: str, next_offset: int, now: datetime, timeout_s: float) -> float:
     consumer.assign([TopicPartition(topic, 0, next_offset)])
     message = _data_record(consumer, timeout_s)
     if message is None:
@@ -43,9 +41,7 @@ def serve_lag_s(
 
 
 def _end_offset(consumer: Any, topic: str) -> int:
-    _, high = consumer.get_watermark_offsets(
-        TopicPartition(topic, 0), timeout=5.0, cached=False
-    )
+    _, high = consumer.get_watermark_offsets(TopicPartition(topic, 0), timeout=5.0, cached=False)
     return int(high)
 
 

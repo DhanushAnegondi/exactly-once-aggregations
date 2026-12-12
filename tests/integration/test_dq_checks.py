@@ -21,8 +21,20 @@ INSERT = f"insert into serve.agg_1m ({COLUMNS}) values (%s, %s, %s, %s, %s, %s, 
 
 
 def win(product, minute, count, first, last, volume, notional, o, h, low, c):
-    return (product, T0 + timedelta(minutes=minute), count, Decimal(volume), Decimal(notional),
-            Decimal(o), Decimal(h), Decimal(low), Decimal(c), first, last, "stream")
+    return (
+        product,
+        T0 + timedelta(minutes=minute),
+        count,
+        Decimal(volume),
+        Decimal(notional),
+        Decimal(o),
+        Decimal(h),
+        Decimal(low),
+        Decimal(c),
+        first,
+        last,
+        "stream",
+    )
 
 
 GOOD = [
@@ -34,20 +46,36 @@ GOOD = [
 
 
 def batch_json(w: tuple) -> dict:
-    keys = ("product_id", "window_start", "trade_count", "volume", "notional", "open_price", "high_price",
-            "low_price", "close_price", "first_trade_id", "last_trade_id")
-    return {k: v.isoformat() if isinstance(v, datetime) else str(v) if isinstance(v, Decimal) else v
-            for k, v in zip(keys, w)}
+    keys = (
+        "product_id",
+        "window_start",
+        "trade_count",
+        "volume",
+        "notional",
+        "open_price",
+        "high_price",
+        "low_price",
+        "close_price",
+        "first_trade_id",
+        "last_trade_id",
+    )
+    return {
+        k: v.isoformat() if isinstance(v, datetime) else str(v) if isinstance(v, Decimal) else v
+        for k, v in zip(keys, w)
+    }
 
 
 def add_run(conn, run_id, corrected, bugs, diffs):
     conn.execute(
         "insert into ops.recon_run (run_id, day, end_offsets, windows_batch, windows_stream, corrected, bugs, finished_at)"
-        " values (%s, %s, '{}', 4, 3, %s, %s, %s)", (run_id, T0.date(), corrected, bugs, T0))
+        " values (%s, %s, '{}', 4, 3, %s, %s, %s)",
+        (run_id, T0.date(), corrected, bugs, T0),
+    )
     for window, kind in diffs:
         conn.execute(
             "insert into ops.recon_diff (run_id, product_id, window_start, kind, batch_row) values (%s, %s, %s, %s, %s)",
-            (run_id, window[0], window[1], kind, Jsonb(batch_json(window))))
+            (run_id, window[0], window[1], kind, Jsonb(batch_json(window))),
+        )
 
 
 @pytest.fixture
@@ -77,7 +105,10 @@ def lost_correction(batch_changes: dict) -> Callable:
     def apply(conn):
         window = GOOD[2]
         add_run(conn, "r2", 1, 0, [(window, "stream_behind")])
-        conn.execute("update ops.recon_diff set batch_row = batch_row || %s where run_id = 'r2'", (Jsonb(batch_changes),))
+        conn.execute(
+            "update ops.recon_diff set batch_row = batch_row || %s where run_id = 'r2'", (Jsonb(batch_changes),)
+        )
+
     return apply
 
 
@@ -128,7 +159,9 @@ def test_main_exits_1_and_records_a_metric_per_check_when_a_check_returns_rows(p
     assert main(["run"]) == 1
     assert capsys.readouterr().out.splitlines() == ["bad 1", '  {"rule_id": "bad", "k": 7}', "ok 0"]
     with psycopg.connect(pg_dsn) as c:
-        metrics = c.execute("select labels, value from ops.metric where name = 'dq_violations' order by value").fetchall()
+        metrics = c.execute(
+            "select labels, value from ops.metric where name = 'dq_violations' order by value"
+        ).fetchall()
         c.execute("delete from ops.metric")
     assert metrics == [({"check": "ok"}, 0.0), ({"check": "bad"}, 1.0)]
 

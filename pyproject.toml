@@ -26,7 +26,12 @@ build-backend = "hatchling.build"
 packages = ["src/streamagg", "src/obskit", "src/dqkit"]
 
 [tool.ruff]
+line-length = 120
 extend-exclude = [".claude"]
+
+[tool.ruff.format]
+# evidence scripts are kept exactly as they ran
+exclude = ["docs/evidence/**"]
 
 [tool.ruff.lint.per-file-ignores]
 # runs on the spark image's Python 3.10: no datetime.UTC

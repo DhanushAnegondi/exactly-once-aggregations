@@ -16,8 +16,15 @@ UTC = timezone.utc
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 SETTLE = timedelta(minutes=10)
 VALUES = (
-    "trade_count", "volume", "notional", "open_price", "high_price", "low_price",
-    "close_price", "first_trade_id", "last_trade_id",
+    "trade_count",
+    "volume",
+    "notional",
+    "open_price",
+    "high_price",
+    "low_price",
+    "close_price",
+    "first_trade_id",
+    "last_trade_id",
 )
 FIELDS = ("product_id", "window_start") + VALUES
 CORRECTED = ("missing_in_stream", "stream_behind")
@@ -112,12 +119,18 @@ def gate_open(watermark_ms: int | None, cutoff: datetime) -> bool:
 
 
 def retention_refused(begins: dict[int, int], first_times: dict[int, datetime], day_start: datetime) -> list[int]:
-    return sorted(p for p, begin in begins.items() if begin > 0 and (p not in first_times or first_times[p] > day_start))
+    return sorted(
+        p for p, begin in begins.items() if begin > 0 and (p not in first_times or first_times[p] > day_start)
+    )
 
 
 def apply(
-    conn: psycopg.Connection, day: date, end_offsets: dict[str, Any], batch_rows: list[Row],
-    diffs: list[Diff], windows_stream: int,
+    conn: psycopg.Connection,
+    day: date,
+    end_offsets: dict[str, Any],
+    batch_rows: list[Row],
+    diffs: list[Diff],
+    windows_stream: int,
 ) -> bool:
     corrected = [d for d in diffs if d.kind in CORRECTED]
     bugs = len(diffs) - len(corrected)
@@ -133,8 +146,10 @@ def apply(
         cur.executemany(
             "insert into ops.recon_diff (run_id, product_id, window_start, kind, stream_row, batch_row)"
             " values (%s, %s, %s, %s, %s, %s)",
-            [(rid, d.product_id, d.window_start, d.kind, Jsonb(row_json(d.stream_row)), Jsonb(row_json(d.batch_row)))
-             for d in diffs],
+            [
+                (rid, d.product_id, d.window_start, d.kind, Jsonb(row_json(d.stream_row)), Jsonb(row_json(d.batch_row)))
+                for d in diffs
+            ],
         )
         cur.executemany(
             "insert into serve.agg_1m (product_id, window_start, trade_count, volume, notional, open_price,"
@@ -154,7 +169,10 @@ def apply(
         cur.executemany(
             "insert into ops.alert (raised_at, name, labels, state, severity, message)"
             " values (now(), %s, %s, 'firing', %s, %s)",
-            [(name, Jsonb({"day": day.isoformat(), "run_id": rid}), severity, message) for name, severity, message in alerts],
+            [
+                (name, Jsonb({"day": day.isoformat(), "run_id": rid}), severity, message)
+                for name, severity, message in alerts
+            ],
         )
     return True
 
@@ -188,7 +206,9 @@ def beginning_offsets(spark: Any, bootstrap: str, topic: str) -> dict[int, int]:
 
 
 def log_bounds(
-    spark: Any, bootstrap: str, topic: str,
+    spark: Any,
+    bootstrap: str,
+    topic: str,
 ) -> tuple[dict[int, int], dict[int, int], dict[int, datetime]]:
     from pyspark.sql import functions as F
 
@@ -208,13 +228,20 @@ def log_bounds(
 
 def serve_caught_up(spark: Any, bootstrap: str, positions: list[tuple[str, int, int]]) -> bool:
     return all(
-        read_kafka(spark, bootstrap, topic).where(f"partition = {int(partition)} and offset >= {int(next_offset)}").isEmpty()
+        read_kafka(spark, bootstrap, topic)
+        .where(f"partition = {int(partition)} and offset >= {int(next_offset)}")
+        .isEmpty()
         for topic, partition, next_offset in positions
     )
 
 
 def recompute(
-    spark: Any, bootstrap: str, topic: str, ends: dict[int, int], scope_start: datetime, scope_end: datetime,
+    spark: Any,
+    bootstrap: str,
+    topic: str,
+    ends: dict[int, int],
+    scope_start: datetime,
+    scope_end: datetime,
 ) -> tuple[list[Row], dict[str, int]]:
     from pyspark.sql import functions as F
 
@@ -224,17 +251,25 @@ def recompute(
         F.col("value").cast("string"), "product_id string, trade_id long, price string, size string, time string"
     )
     exact = "try_cast({0} as decimal(38,18)) = try_cast(try_cast({0} as decimal(18,8)) as decimal(38,18))"
-    parsed = raw.select(fields.alias("j")).select("j.*").select(
-        "product_id",
-        "trade_id",
-        F.expr("try_cast(price as decimal(18,8))").alias("price"),
-        F.expr("try_cast(size as decimal(18,8))").alias("size"),
-        F.expr("unix_micros(try_to_timestamp(time, \"yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'\"))").alias("micros"),
-        F.expr(f"coalesce({exact.format('price')} and {exact.format('size')}, false)").alias("exact"),
-    ).withColumn(
-        "ok",
-        F.expr("product_id is not null and trade_id is not null and price > 0 and size > 0 and micros is not null and exact"),
-    ).withColumn("ok", F.coalesce(F.col("ok"), F.lit(False)))
+    parsed = (
+        raw.select(fields.alias("j"))
+        .select("j.*")
+        .select(
+            "product_id",
+            "trade_id",
+            F.expr("try_cast(price as decimal(18,8))").alias("price"),
+            F.expr("try_cast(size as decimal(18,8))").alias("size"),
+            F.expr("unix_micros(try_to_timestamp(time, \"yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'\"))").alias("micros"),
+            F.expr(f"coalesce({exact.format('price')} and {exact.format('size')}, false)").alias("exact"),
+        )
+        .withColumn(
+            "ok",
+            F.expr(
+                "product_id is not null and trade_id is not null and price > 0 and size > 0 and micros is not null and exact"
+            ),
+        )
+        .withColumn("ok", F.coalesce(F.col("ok"), F.lit(False)))
+    )
     read_stats = parsed.agg(
         F.count("*").alias("rows"),
         F.sum(F.when(~F.col("ok"), 1).otherwise(0)).alias("rejected"),
@@ -242,7 +277,9 @@ def recompute(
     ).first()
     rejected = read_stats["rejected"] or 0
     stats = {
-        "rows": read_stats["rows"], "rejected": rejected, "keys": read_stats["keys"],
+        "rows": read_stats["rows"],
+        "rejected": rejected,
+        "keys": read_stats["keys"],
         "duplicates": read_stats["rows"] - rejected - read_stats["keys"],
     }
     print("stats " + " ".join(f"{k}={v}" for k, v in stats.items()), flush=True)
@@ -250,7 +287,8 @@ def recompute(
         raise Refused(REJECTED, f"rejected={rejected} duplicates={stats['duplicates']}: nothing written")
     start, end = int(scope_start.timestamp()), int(scope_end.timestamp())
     windows = (
-        parsed.where("ok").withColumn("ws", F.expr("(micros div 60000000) * 60"))
+        parsed.where("ok")
+        .withColumn("ws", F.expr("(micros div 60000000) * 60"))
         .where((F.col("ws") >= start) & (F.col("ws") + 60 <= end))
         .groupBy("product_id", "ws")
         .agg(
@@ -279,7 +317,10 @@ def read_serve(conn: psycopg.Connection, scope_start: datetime, scope_end: datet
         " where window_start >= %s and window_start + interval '1 minute' <= %s",
         (scope_start, scope_end),
     ).fetchall()
-    return {(r["product_id"], r["window_start"].astimezone(UTC)): {**r, "window_start": r["window_start"].astimezone(UTC)} for r in found}
+    return {
+        (r["product_id"], r["window_start"].astimezone(UTC)): {**r, "window_start": r["window_start"].astimezone(UTC)}
+        for r in found
+    }
 
 
 def spark_session() -> Any:
@@ -313,7 +354,9 @@ def run(args: argparse.Namespace) -> int:
             raise Refused(GATE, f"flink watermark {watermark} is not past the cutoff {cutoff.isoformat()}")
     spark = spark_session()
     with psycopg.connect(os.environ["PG_DSN"], autocommit=True, row_factory=dict_row) as conn:
-        positions = [tuple(r.values()) for r in conn.execute("select topic, partition, next_offset from ops.consumer_offset")]
+        positions = [
+            tuple(r.values()) for r in conn.execute("select topic, partition, next_offset from ops.consumer_offset")
+        ]
         if not serve_caught_up(spark, args.bootstrap, positions):
             raise Refused(GATE, "serve has not caught up with agg_1m")
         ends, begins, first_times = log_bounds(spark, args.bootstrap, args.topic)

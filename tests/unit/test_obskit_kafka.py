@@ -24,9 +24,7 @@ def test_serve_lag_is_zero_when_nothing_arrives_before_the_end() -> None:
 def test_serve_lag_raises_the_broker_error() -> None:
     error = KafkaError(KafkaError._TRANSPORT)
     with pytest.raises(KafkaException):
-        serve_lag_s(
-            FakeConsumer([FakeMessage(error=error)]), "agg_1m", 0, NOW, timeout_s=2.0
-        )
+        serve_lag_s(FakeConsumer([FakeMessage(error=error)]), "agg_1m", 0, NOW, timeout_s=2.0)
 
 
 def test_stuck_records_is_log_end_minus_last_stable_offset() -> None:
@@ -36,7 +34,5 @@ def test_stuck_records_is_log_end_minus_last_stable_offset() -> None:
 
 
 def test_count_new_counts_data_records_until_the_end() -> None:
-    consumer = FakeConsumer(
-        [FakeMessage(1), FakeMessage(2), FakeMessage(3), None, FakeMessage(4)]
-    )
+    consumer = FakeConsumer([FakeMessage(1), FakeMessage(2), FakeMessage(3), None, FakeMessage(4)])
     assert count_new(consumer, timeout_s=0.5) == 3

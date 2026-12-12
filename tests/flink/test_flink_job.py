@@ -39,7 +39,9 @@ def trade(trade_id: int, at: str, price: str, size: str) -> Trade:
     return Trade("ETH-USD", trade_id, Decimal(price), Decimal(size), time_, time_, "replay")
 
 
-def agg(start: str, count: int, volume: str, notional: str, ohlc: tuple[str, str, str, str], ids: tuple[int, int]) -> Agg:
+def agg(
+    start: str, count: int, volume: str, notional: str, ohlc: tuple[str, str, str, str], ids: tuple[int, int]
+) -> Agg:
     window_start = datetime.fromisoformat(f"{DAY}{start}:00Z")
     return Agg("ETH-USD", window_start, count, Decimal(volume), Decimal(notional), *map(Decimal, ohlc), *ids)
 
@@ -130,11 +132,25 @@ def job(kafka_topics: Callable[..., dict[str, str]]) -> Iterator[tuple[dict[str,
         future.result()
     prefix = topics["trades"].removesuffix("trades")
     run = compose(
-        "exec", "-T", "-e", "KAFKA_BOOTSTRAP=kafka:19092", "-e", "CHECKPOINT_INTERVAL_MS=3600000",
-        "jobmanager", "flink", "run", "--detached",
-        "-D", "execution.checkpointing.dir=file:///flink/test-checkpoints",
-        "-D", "execution.checkpointing.externalized-checkpoint-retention=DELETE_ON_CANCELLATION",
-        "--python", "/opt/streamagg/src/streamagg/flink_job.py", "--pyFiles", "/opt/streamagg/src", prefix,
+        "exec",
+        "-T",
+        "-e",
+        "KAFKA_BOOTSTRAP=kafka:19092",
+        "-e",
+        "CHECKPOINT_INTERVAL_MS=3600000",
+        "jobmanager",
+        "flink",
+        "run",
+        "--detached",
+        "-D",
+        "execution.checkpointing.dir=file:///flink/test-checkpoints",
+        "-D",
+        "execution.checkpointing.externalized-checkpoint-retention=DELETE_ON_CANCELLATION",
+        "--python",
+        "/opt/streamagg/src/streamagg/flink_job.py",
+        "--pyFiles",
+        "/opt/streamagg/src",
+        prefix,
     )
     found = re.search(r"JobID ([0-9a-f]{32})", run.stdout)
     assert found, run.stdout + run.stderr
@@ -200,7 +216,9 @@ def test_restore_after_taskmanager_kill_commits_each_fire_once(job: tuple[dict[s
     assert restored and restored["id"] == before_kill
 
 
-@pytest.mark.skipif(os.environ.get("STREAMAGG_FAILOVERS") != "1", reason="25 failovers on the shared taskmanager, about 5 min")
+@pytest.mark.skipif(
+    os.environ.get("STREAMAGG_FAILOVERS") != "1", reason="25 failovers on the shared taskmanager, about 5 min"
+)
 def test_taskmanager_survives_25_failovers_on_a_poison_record(job: tuple[dict[str, str], str]) -> None:
     topics, job_id = job
     tm_before = taskmanager()

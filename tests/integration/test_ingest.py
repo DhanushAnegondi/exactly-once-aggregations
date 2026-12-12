@@ -38,13 +38,22 @@ def ms(trade_id: int) -> int:
 
 
 def match(product: str, trade_id: int, kind: str = "match") -> dict:
-    return {"type": kind, "trade_id": trade_id, "maker_order_id": "a", "taker_order_id": "b", "side": "buy",
-            "size": "0.10000000", "price": "100.50", "product_id": product, "sequence": 1, "time": at(trade_id)}
+    return {
+        "type": kind,
+        "trade_id": trade_id,
+        "maker_order_id": "a",
+        "taker_order_id": "b",
+        "side": "buy",
+        "size": "0.10000000",
+        "price": "100.50",
+        "product_id": product,
+        "sequence": 1,
+        "time": at(trade_id),
+    }
 
 
 def heartbeat(product: str, last_trade_id: int) -> dict:
-    return {"type": "heartbeat", "sequence": 2, "last_trade_id": last_trade_id, "product_id": product,
-            "time": at(0)}
+    return {"type": "heartbeat", "sequence": 2, "last_trade_id": last_trade_id, "product_id": product, "time": at(0)}
 
 
 @contextmanager
@@ -71,8 +80,12 @@ def fake_rest(ids: range, drop_first: set[int]) -> Iterator[str]:
             after, limit = int(query["after"][0]), int(query["limit"][0])
             calls.append(after)
             older = [i for i in reversed(ids) if i < after and not (len(calls) == 1 and i in drop_first)]
-            body = json.dumps([{"trade_id": i, "side": "buy", "size": "0.20000000", "price": "100.25",
-                                "time": at(i)} for i in older[:limit]]).encode()
+            body = json.dumps(
+                [
+                    {"trade_id": i, "side": "buy", "size": "0.20000000", "price": "100.25", "time": at(i)}
+                    for i in older[:limit]
+                ]
+            ).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -89,8 +102,15 @@ def fake_rest(ids: range, drop_first: set[int]) -> Iterator[str]:
 
 
 def committed(topic: str, partition: int) -> list[tuple[str, int, str, int]]:
-    consumer = Consumer({"bootstrap.servers": BOOTSTRAP, "group.id": "test-reader", "enable.auto.commit": False,
-                         "isolation.level": "read_committed", "enable.partition.eof": True})
+    consumer = Consumer(
+        {
+            "bootstrap.servers": BOOTSTRAP,
+            "group.id": "test-reader",
+            "enable.auto.commit": False,
+            "isolation.level": "read_committed",
+            "enable.partition.eof": True,
+        }
+    )
     consumer.assign([TopicPartition(topic, partition, OFFSET_BEGINNING)])
     out = []
     while (msg := consumer.poll(10)) is not None and msg.error() is None:
@@ -103,8 +123,9 @@ def committed(topic: str, partition: int) -> list[tuple[str, int, str, int]]:
 
 
 @pytest.fixture
-def make_feed(kafka_topics: Callable[..., dict[str, str]], tmp_path: Path,
-              monkeypatch: pytest.MonkeyPatch) -> Callable[..., ingest.Feed]:
+def make_feed(
+    kafka_topics: Callable[..., dict[str, str]], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Callable[..., ingest.Feed]:
     monkeypatch.setattr(ingest, "FILL_RETRY_S", 0.0)
     topic = kafka_topics(["trades"], partitions=6)["trades"]
     txn_id = f"test-ingest-{secrets.token_hex(4)}"
@@ -142,8 +163,9 @@ def run_live(feed: Callable[..., ingest.Feed], messages: list[dict]) -> list[dic
 def test_live_fills_gaps_skips_repeats_and_captures(make_feed: Callable[..., ingest.Feed], tmp_path: Path) -> None:
     subscribed = run_live(make_feed, FIRST_RUN)
     feed = make_feed()
-    assert subscribed == [{"type": "subscribe", "product_ids": ["BTC-USD", "ETH-USD"],
-                           "channels": ["matches", "heartbeat"]}]
+    assert subscribed == [
+        {"type": "subscribe", "product_ids": ["BTC-USD", "ETH-USD"], "channels": ["matches", "heartbeat"]}
+    ]
     assert committed(feed.topic, 0) == [
         ("BTC-USD", 101, "ws", ms(101)),
         ("BTC-USD", 102, "rest", ms(102)),
@@ -156,7 +178,12 @@ def test_live_fills_gaps_skips_repeats_and_captures(make_feed: Callable[..., ing
     [capture] = tmp_path.glob("*.jsonl.gz")
     lines = [parse_trade(line) for line in gzip.decompress(capture.read_bytes()).decode().splitlines()]
     assert [(t.product_id, t.trade_id) for t in lines] == [
-        ("BTC-USD", 101), ("BTC-USD", 102), ("BTC-USD", 103), ("BTC-USD", 104), ("BTC-USD", 105), ("ETH-USD", 51)
+        ("BTC-USD", 101),
+        ("BTC-USD", 102),
+        ("BTC-USD", 103),
+        ("BTC-USD", 104),
+        ("BTC-USD", 105),
+        ("ETH-USD", 51),
     ]
 
 
@@ -167,16 +194,25 @@ def test_restart_aborts_the_dead_transaction_and_resumes_contiguous(make_feed: C
     zombie.init_transactions()
     zombie.begin_transaction()
     for i in range(106, 206):
-        zombie.produce(feed.topic, key="BTC-USD", value=serialize_trade(
-            Trade("BTC-USD", i, Decimal(1), Decimal(1), NOW, NOW, "ws")), partition=0)
+        zombie.produce(
+            feed.topic,
+            key="BTC-USD",
+            value=serialize_trade(Trade("BTC-USD", i, Decimal(1), Decimal(1), NOW, NOW, "ws")),
+            partition=0,
+        )
     zombie.flush()
 
     run_live(make_feed, [match("BTC-USD", 107, "last_match"), match("ETH-USD", 52)])
 
     btc = committed(feed.topic, 0)
     assert [(p, i, s) for p, i, s, _ in btc] == [
-        ("BTC-USD", 101, "ws"), ("BTC-USD", 102, "rest"), ("BTC-USD", 103, "rest"), ("BTC-USD", 104, "ws"),
-        ("BTC-USD", 105, "rest"), ("BTC-USD", 106, "rest"), ("BTC-USD", 107, "ws"),
+        ("BTC-USD", 101, "ws"),
+        ("BTC-USD", 102, "rest"),
+        ("BTC-USD", 103, "rest"),
+        ("BTC-USD", 104, "ws"),
+        ("BTC-USD", 105, "rest"),
+        ("BTC-USD", 106, "rest"),
+        ("BTC-USD", 107, "ws"),
     ]
     assert [i for _, i, _, _ in committed(feed.topic, 1)] == [51, 52]
     with pytest.raises(KafkaException):
@@ -207,9 +243,14 @@ def capture_trade(product: str, trade_id: int, second: float) -> Trade:
 
 def test_replay_writes_the_capture_as_src_replay(make_feed: Callable[..., ingest.Feed], tmp_path: Path) -> None:
     feed = make_feed()
-    path = write_capture(tmp_path / "cap.jsonl.gz", [
-        capture_trade("BTC-USD", 1, 0.0), capture_trade("DOGE-USD", 7, 0.1), capture_trade("BTC-USD", 2, 0.2),
-    ])
+    path = write_capture(
+        tmp_path / "cap.jsonl.gz",
+        [
+            capture_trade("BTC-USD", 1, 0.0),
+            capture_trade("DOGE-USD", 7, 0.1),
+            capture_trade("BTC-USD", 2, 0.2),
+        ],
+    )
     base = int(datetime(2026, 12, 12, 7, 32, tzinfo=UTC).timestamp()) * 1000
     ingest.replay(feed, path, {"DOGE-USD": 0.3})
     assert committed(feed.topic, 0) == [("BTC-USD", 1, "replay", base), ("BTC-USD", 2, "replay", base + 200)]
@@ -228,8 +269,9 @@ def test_replay_refuses_a_non_empty_topic(make_feed: Callable[..., ingest.Feed],
 
 def test_replay_refuses_a_capture_with_an_id_gap(make_feed: Callable[..., ingest.Feed], tmp_path: Path) -> None:
     feed = make_feed()
-    path = write_capture(tmp_path / "cap.jsonl.gz", [capture_trade("BTC-USD", 1, 0.0),
-                                                      capture_trade("BTC-USD", 3, 0.1)])
+    path = write_capture(
+        tmp_path / "cap.jsonl.gz", [capture_trade("BTC-USD", 1, 0.0), capture_trade("BTC-USD", 3, 0.1)]
+    )
     with pytest.raises(ingest.IngestError, match="BTC-USD"):
         ingest.replay(feed, path, {})
     assert committed(feed.topic, 0) == []
