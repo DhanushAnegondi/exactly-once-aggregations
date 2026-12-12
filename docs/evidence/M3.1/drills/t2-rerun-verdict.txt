@@ -1,0 +1,12 @@
+2026-12-12T14:25:13Z
+2026-12-12 14:25:56,939 INFO start trades: committed tail {}
+2026-12-12 14:40:56,946 INFO replayed 8851 trades from /app/data/capture/live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz
+FAIL zombie_taskmanager: epochs {} -> {} fenced_log_lines=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0
+drill_exit=1
+2026-12-12T15:09:44Z
+  File "<string>", line 6
+    for v in c.get(f"/jobs/{j[\"jid\"]}").json()["vertices"]:
+                               ^
+SyntaxError: unexpected character after line continuation character
+container ips: /streamagg-taskmanager-1 172.20.0.5 /streamagg-taskmanager-standby-1 172.20.0.6 
+standby_stop_exit=0

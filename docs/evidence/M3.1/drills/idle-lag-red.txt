@@ -1,0 +1,8 @@
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'drill' has no attribute 'idle_partition_verdict'
+
+tests/unit/test_chaos.py:560: AttributeError
+=========================== short test summary info ============================
+FAILED tests/unit/test_chaos.py::test_replay_lag_is_the_replay_position_minus_the_watermark
+FAILED tests/unit/test_chaos.py::test_idle_partition_fails_when_the_watermark_trails_the_replay_by_a_minute_or_more
+2 failed, 48 deselected in 0.22s

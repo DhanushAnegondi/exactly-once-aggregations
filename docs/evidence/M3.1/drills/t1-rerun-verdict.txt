@@ -1,0 +1,6 @@
+2026-12-12T14:00:59Z
+2026-12-12 14:01:45,160 INFO start trades: committed tail {}
+2026-12-12 14:19:43,920 INFO replayed 8851 trades from /app/data/capture/live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz
+PASS idle_partition: watermark_advance_ms=76839 watermark_lag_s=12.4,8.8 windows 0->4 duplicates=0 short=0 missing=0 mismatched=0 extra=0
+drill_exit=0
+2026-12-12T14:22:02Z

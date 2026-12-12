@@ -1,0 +1,5 @@
+        assert drill.idle_partition_verdict((1000, 71000), (5, 9), (20.0, 59.9), clean).startswith("PASS")
+>       assert drill.idle_partition_verdict((1000, 71000), (5, 9), (20.0, 60.0), clean).startswith("FAIL")
+E       AssertionError: assert False
+FAILED tests/unit/test_chaos.py::test_idle_partition_fails_when_the_watermark_trails_the_replay_by_a_minute_or_more
+1 failed, 49 passed in 0.17s

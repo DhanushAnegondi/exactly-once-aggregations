@@ -1,0 +1,7 @@
+BTC-USD fires=14 windows=14 refires=0
+DOGE-USD fires=23 windows=11 refires=12
+ETH-USD fires=14 windows=14 refires=0
+LTC-USD fires=277 windows=14 refires=263
+SOL-USD fires=14 windows=14 refires=0
+XRP-USD fires=14 windows=14 refires=0
+fires_exit=0

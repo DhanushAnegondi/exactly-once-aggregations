@@ -1,0 +1,63 @@
+# M3.1 drills (T1-T5), stage 3 of 4
+
+Run on 2026-12-12 by pipeline-maintainer, run_id 2026-12-12-M3.1-drills. Local dev stack only: no external reader
+or sink reads these topics or tables. Before the first reset, the run C state of `serve.agg_1m` (79 rows) was copied
+to `logs/M3.1-drills/pre-reset-serve-agg_1m.csv` (git-ignored).
+
+Capture: `data/capture/live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz`, a 15-minute slice
+(10:34-10:49 UTC, 8,851 trades, all `src=ws`) of the chaos stage's 40-minute replay, cut with
+`chaos.py slice --minutes 15 --start 2026-12-12T10:34:00+00:00`. Full logs: `logs/M3.1-drills/` (git-ignored).
+
+| Drill | Design expectation (design.md s10) | Verdict line (verbatim) | Result |
+|---|---|---|---|
+| T1 run 1 | active products keep firing; watermark lag < 60 s; held products re-fire | `FAIL idle_partition: watermark_advance_ms=0 watermark_lag_s=14.4,84.6 windows 0->4 duplicates=0 short=0 missing=0 mismatched=0 extra=0` (exit 1) | void: harness read a stale watermark (below) |
+| T1 rerun | same | `PASS idle_partition: watermark_advance_ms=76839 watermark_lag_s=12.4,8.8 windows 0->4 duplicates=0 short=0 missing=0 mismatched=0 extra=0` (exit 0) | PASS |
+| T2 run 1 | job on standby; epoch bumped; old TM logs `ProducerFencedException`; 0 dup, 0 missing | none: `AttributeError: 'NoneType' object has no attribute 'jid'` (exit 1) | void: harness recreated the jobmanager (below) |
+| T2 rerun | same | `FAIL zombie_taskmanager: epochs {} -> {} fenced_log_lines=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0` (exit 1) | FAIL: epoch and fencing not shown; 0 dup, 0 missing |
+| T3 60000, T3 900000 | 60 s: missing only inside the pending-txn range; 900 s: 0 missing | not run | OPEN |
+| T4 1200, T4 300 | 20 min: held trades in `trades_late`, correction, `--check` exit 0; 5 min: re-fires only | not run | OPEN |
+| T5 | uids restore state; removing `sink-trades-late` fails until `--allowNonRestoredState`; conflicts 0 | not run | OPEN |
+
+## T1 observed numbers (rerun)
+- Re-fires from `agg_1m` (`agg_fires.py`, exit 0, `t1-rerun-agg-fires.txt`): held DOGE 23 fires on 11 windows (12 re-fires),
+  held LTC 277 fires on 14 windows (263 re-fires); active BTC, ETH, SOL, XRP 14 fires on 14 windows each (0 re-fires).
+- The watermark lag is measured against the replay position, from when `docker compose run` was launched, so container
+  start-up time is counted as lag. The real lag is lower than the 12.4 s and 8.8 s shown.
+- The replay holds DOGE and LTC for the whole run (`--hold` shifts every trade by 180 s). The design instead stops
+  them for 3 min and then runs all products. In the replay every held window fires late, once per trade.
+
+## T1 run 1: why it was void
+`watermark_ms` returned the same value at 40 s and 110 s. `serve.agg_1m` showed the 10:34 windows first seen at
+13:40:17, so the watermark had passed 10:35 before the second read. Flink REST serves the metric store and starts an
+asynchronous refresh; `reset` stops `watch`, so no other reader refreshes the store between drill reads (inferred from
+the observation; Flink source not re-read). Fix: one priming read, wait 3 s, then read (commit 7345cfa).
+
+## T2: what was seen
+- Run 1: `compose --profile drill up -d taskmanager-standby` recreated an out-of-date `jobmanager` (created
+  14:23:23, `/jobs/overview` = `{"jobs":[]}`), so the job disappeared. The orphaned replay container was stopped by name.
+  Fix: `--no-deps` (commit 10d973d).
+- Rerun: Flink exceptions show 1 entry, `TimeoutException: The heartbeat of TaskManager with id 172.20.0.5:45385-ec9535
+  timed out` (172.20.0.5 = `streamagg-taskmanager-1`, the paused one). Checkpoints: restored 1, completed 56, failed 3.
+  The oracle shows 0 in every diff kind.
+- Epochs `{}`: `parse_epochs` split on whitespace, and Kafka 4 leaves `TopicPartitions` empty, so every row was dropped
+  (fixed in commit d3d328f).
+- `txn_epochs` described each of the 471 remembered `streamagg*` ids in a separate JVM. The "before" pass took about
+  19 min, so the pause began after the replay ended at 14:40:56 (heartbeat timeout at 14:47:25), while no data was
+  flowing. That likely explains `fenced_log_lines=0`: the zombie had nothing to write (inferred). Fixed to the 5 newest
+  agg sink ids (commit 5d5f75e).
+- The fenced count now reads only logs since the pause. Before, it counted 28 old lines from integration tests at 10:13
+  (commit 10d973d).
+- Per the brief, there was one rerun, which is used up. T2 still needs a run on the fixed harness.
+
+## Harness tests (RED, then GREEN)
+| Test | RED | GREEN |
+|---|---|---|
+| `test_idle_partition_fails_when_the_watermark_trails_the_replay_by_a_minute_or_more` | guard removed: 1 failed (`idle-lag-mutant-red.txt`) | 50 passed |
+| `test_watermark_ms_returns_the_fresh_read_not_the_stale_one_the_async_metric_fetcher_serves_first` | 1 failed, assert 1797070000000 == 1797070070000 | 51 passed |
+| `test_standby_start_never_recreates_the_jobmanager_that_runs_the_job`, `test_fenced_count_reads_only_taskmanager_logs_since_the_pause` | flag and `--since` removed: 2 failed (`standby-mutant-red.txt`) | 53 passed |
+| `test_txn_epochs_describes_only_the_newest_agg_sink_ids_not_every_id_the_broker_remembers` | 1 failed, index 0 `-0-9` != `-0-300` | 54 passed |
+| `test_parse_epochs_keeps_a_row_whose_last_column_is_empty_as_kafka_4_prints_it` | 1 failed, `{} == {'streamagg-agg1m-0-178': 0}` | 55 passed |
+
+`t5_variants.py` (written, not run) adds what `drill.py savepoint_redeploy` does not cover: it restores a reordered
+variant and a variant without `sink-trades-late` (first without the flag, then with `--allowNonRestoredState`) from
+savepoints, then goes back to `flink_job.py`.

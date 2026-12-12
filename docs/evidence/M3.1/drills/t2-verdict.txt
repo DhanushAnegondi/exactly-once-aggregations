@@ -1,0 +1,23 @@
+2026-12-12T14:22:32Z
+2026-12-12 14:23:25,533 INFO start trades: committed tail {}
+drill_exit=1
+2026-12-12T14:24:12Z
+taskmanagers: ['172.20.0.7:40687-b0752d', '172.20.0.5:45385-ec9535']
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+KeyError: 'vertices'
+job  subtask host: 
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+KeyError: 'vertices'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+KeyError: 'taskmanagers'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+KeyError: 'exceptionHistory'
+exceptions: 
+fenced lines taskmanager: 28 standby: 0
+taskmanager-1  | 2026-12-12 10:13:36,687 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-test_34dbf411_streamagg-agg1m-0-2, transactionalId=test_34dbf411_streamagg-agg1m-0-2] Transiting to fatal error state due to or
+taskmanager-1  | org.apache.flink.kafka.shaded.org.apache.kafka.common.errors.ProducerFencedException: There is a newer producer with the same transactionalId which fences the current one.
+standby_stop_exit=0

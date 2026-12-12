@@ -1,0 +1,3 @@
+E       AttributeError: module 'drill' has no attribute 'STANDBY_UP'
+E       AttributeError: module 'drill' has no attribute 'fenced_lines'
+2 failed, 51 deselected in 0.21s

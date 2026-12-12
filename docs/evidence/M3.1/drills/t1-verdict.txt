@@ -1,0 +1,2 @@
+FAIL idle_partition: watermark_advance_ms=0 watermark_lag_s=14.4,84.6 windows 0->4 duplicates=0 short=0 missing=0 mismatched=0 extra=0
+drill_exit=drill_exit=1
