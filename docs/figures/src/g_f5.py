@@ -29,6 +29,7 @@ f.text(1050, Y + 106, "upserts", 20, 400, "#222", "start")
 f.text(1050, Y + 132, "missing_in_stream", 18, 700, "#222", "start", True)
 f.text(1050, Y + 158, "stream_behind", 18, 700, "#222", "start", True)
 f.chip(54, Y + 166, "Refused: exit 2, 3", 240, 36, "red")
+f.chip(384, Y + 166, "Refused: exit 4", 240, 36, "red")
 # bugs under Diff
 f.arrow([(840, Y + 220), (840, 690)])
 f.text(840, 722, "bugs: with --apply, paged", 20, 700, RED); f.text(840, 748, "never applied", 20, 700, RED)

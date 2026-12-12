@@ -42,6 +42,6 @@ Every label below traces to the cited line; design.md section numbers are for th
 ## fig-5-late-correction: late path and Spark correction
 - Late path: Flink side output `flink_job.py:90,100-106`; `trades_late` makes a day dirty and is not read for values, `trades` holds every trade: `docs/design.md:45,175`. No code reads `trades_late` to choose the day: the operator passes `--day D` (`spark_oracle.py:339`), so that arrow is dashed.
 - Gate (watermark past cutoff, serve caught up, retention): `spark_oracle.py:91-114,309-322`; Refused exit codes 2 and 3 `:24,313,318,322`.
-- Recompute (read_committed, duplicates and rejects refuse): `spark_oracle.py:216-273`.
+- Recompute (read_committed; duplicate or rejected records refuse with exit 4, `REJECTED`): `spark_oracle.py:24,216-273`.
 - Diff kinds and corrected set: `spark_oracle.py:23,73-88`. Only `missing_in_stream` and `stream_behind` are upserted (`:122,139-150`); `stream_ahead`, `value_mismatch`, `extra_in_stream` are written to `ops.recon_diff` (`:133-138`) and raise the `recon_bug` page (`:153`), never applied. Both writes are inside `apply()`, so they happen only in an `--apply` run; a dry run prints the diffs.
 - Apply in one transaction, `run_id` insert-or-nothing, tables written (`ops.recon_run`, `ops.recon_diff`, `serve.agg_1m`, `ops.alert`): `spark_oracle.py:64-70,118-159`; `--apply` flag `:329,341` (steps 1-3 run without it).

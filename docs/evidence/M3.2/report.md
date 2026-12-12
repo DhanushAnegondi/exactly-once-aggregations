@@ -32,7 +32,7 @@ DOGE 16 (33; DOGE has empty minutes).
 
 **Negative control.** Ingest was down from about 08:23 to 10:33 and refilled the gap from REST on restart. Fills ran
 one product at a time. Once the first products had filled, the window watermark moved past 10:23, so most later
-fills arrived more than 10 min late and went to `trades_late` (63,048 trades). Serve is therefore short there until
+fills arrived more than 10 min late and went to `trades_late` (63,045 records; end offset 63,048 incl. 3 transaction markers). Serve is therefore short there until
 the Spark correction runs (M3.1). The oracle must see that, and it does: exit 1, 372 minutes only in REST.
 
 ETH (filled first, at 10:33:05) still matches 80/80, because its fill landed before the watermark moved; XRP (10:33:07) matches 8/80. The watermark explanation is inferred from the fill log and these per-product results. The
