@@ -39,3 +39,4 @@ Recurring failure patterns. Newest on top. Each: pattern, why, the check that no
 - L-014 (2026-12-12, M3.1 drills): a lone Flink REST metric read can be stale (metrics are fetched asynchronously);
   read twice and use the fresh value (drill.py watermark_ms fix). Starting a profile service with `compose up` without
   `--no-deps` recreated the jobmanager and dropped the running job: always `--no-deps` for services next to a live job.
+- L-017 (2026-12-12, lead, trace gap 18:09 to 22:05): the trace hook writes to the project its workspace `.claude` symlink points at. The symlink was repointed to llm-safe-semantic-layer at 18:09, so 302 rows (trace.jsonl rows 2630-2931, `recovered_from` set) went to the wrong ledger and were recorded as missing for four hours. Rule: after each run, check that the run's rows appear in this project's `ledger/trace.jsonl` (`grep -c <run_id or agent_id>`); a run with zero rows is untraced, not clean.

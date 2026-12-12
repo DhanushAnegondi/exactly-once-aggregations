@@ -18,7 +18,8 @@ a 45 s target. It runs on one laptop with `make up`, `make job` and the three ap
 The five drills in the plan's failure table each ended with a PASS verdict line, two of them under criteria the lead
 changed after void or failed runs: T2 passes when the zombie TaskManager writes nothing, by cancelling itself or by Kafka
 fencing ([D-010](ledger/decisions.md)), and T3 pauses the TaskManager only once `agg_1m` holds an open transaction
-([D-011](ledger/decisions.md)). The last runs have not been re-gated, and four re-gate findings stay open
+([D-011](ledger/decisions.md)). The final governor gate read the last runs' verdict lines and logs and confirmed each PASS under D-010 and D-011;
+T2's epoch check did not read the running job's producers, and four re-gate findings (R4, R7, R8, R9) stay open
 ([drills](docs/evidence/M3.1/drills/README.md), [gate review](ledger/reviews/M3.1-gate.md), [Limits](#limits)).
 
 It follows the DE Proving Ground spec de-05, cut down as described in [PLAN.md](PLAN.md) and in
@@ -46,7 +47,7 @@ Read these before the numbers.
   margin is about 3.5 s, not 14 s.
 - **The 60 s interval fails the freshness target, as the design predicted.** Measured p99 61.3 s, predicted 73.4 s
   ([latency](docs/evidence/M3.1/latency/README.md)). 30 s stays the default.
-- **Two drills pass under a changed criterion, and none of the last runs has been re-gated.** T1 passed with a
+- **Two drills pass under a changed criterion, and the last runs were checked only by the final governor gate.** T1 passed with a
   different injection than the design names (two products held for the whole replay, not stopped for 3 minutes and
   then resumed). T2 never showed a `ProducerFencedException`: the paused TaskManager cancelled its own tasks on its
   JobManager heartbeat timeout before writing, so [D-010](ledger/decisions.md) accepts that self-cancel and moves broker
@@ -275,7 +276,7 @@ Environment: local Docker, `apache/kafka:4.4.0` (one KRaft node), Flink 2.3.1 wi
 | Independent oracle agrees with `serve.agg_1m` | 10:34-10:55: 121 = 121 rows, 0 diffs, 0 gaps. 08:24-11:05 after the correction: 931 = 931 rows, 0 diffs, 0 gaps | pass | [M3.2 report](docs/evidence/M3.2/report.md), [live run](docs/evidence/M3.1/live/README.md), section 3 |
 | dq checks return no rows | Before the correction: exit 1, `trade_id_gap` 5 rows (the outage). After: exit 0, 7 checks, 0 rows | pass after correction | [dq-before.txt](docs/evidence/M3.1/live/dq-before.txt), [dq-after.txt](docs/evidence/M3.1/live/dq-after.txt) |
 | Checkpoints keep up | Live job: 94 completed, 1 failed (at submit), duration p50 70 ms, p99 4,261 ms; `/exceptions` 0 entries | pass | [live run](docs/evidence/M3.1/live/README.md), section 1 |
-| Drills for the spec's failure table | T1 to T5 each end with a PASS verdict line: T1 with a different injection, T2 by self-cancel ([D-010](ledger/decisions.md)), T3 at 60000 and 900000 with a pending transaction caught ([D-011](ledger/decisions.md)), T4 at 1200 and 300, T5 drill and variants | pass on the verdict lines; not re-gated, T4 day boundary untested, R4, R7, R8, R9 open (see [Limits](#limits)) | [drills](docs/evidence/M3.1/drills/README.md) |
+| Drills for the spec's failure table | T1 to T5 each end with a PASS verdict line: T1 with a different injection, T2 by self-cancel ([D-010](ledger/decisions.md)), T3 at 60000 and 900000 with a pending transaction caught ([D-011](ledger/decisions.md)), T4 at 1200 and 300, T5 drill and variants | pass on the verdict lines, confirmed by the final governor gate; T4 day boundary untested, R4, R7, R8, R9 open (see [Limits](#limits)) | [drills](docs/evidence/M3.1/drills/README.md) |
 | CI on GitHub | Green at M2.2: runs 48956411504 and 48956617768, 95 unit and 57 integration. Latest green run reported by the lead: [49019072452](https://github.com/DhanushAnegondi/exactly-once-aggregations/actions/runs/49019072452/job/150776086701) on `6cc05eb` | met; the 6cc05eb run's log is not in the repository, and the three later code-changing commits were tested locally only, as the lead reports | [M2.2 review](ledger/reviews/M2.2-review.md), [Tests and checks](#tests-and-checks) |
 
 The definition of done in [PLAN.md](PLAN.md), item by item:
@@ -285,7 +286,7 @@ The definition of done in [PLAN.md](PLAN.md), item by item:
 | 1 | `make up` starts Kafka, Flink, Postgres and the Python services | Partly met as written. `make up` starts Kafka, the JobManager, the TaskManager and Postgres, then migrates and creates topics; `make job` submits the job and the app services start under the `app` profile, so processing starts separately ([Makefile](Makefile)) |
 | 2 | Data path with no raw event stored in a database | Met. Trades live only in Kafka and in the gzip captures under `data/` |
 | 3 | Late path, Spark correction, stream = batch after | Met on the live day ([live run](docs/evidence/M3.1/live/README.md)) |
-| 4 | Chaos x20 with 0 dup and 0 missing; five drills | Chaos met. Drills: all five end with a PASS verdict line; T1 with a different injection, T2 and T3 under the changed criteria of D-010 and D-011, T4 without the day boundary. Not re-gated |
+| 4 | Chaos x20 with 0 dup and 0 missing; five drills | Chaos met. Drills: all five end with a PASS verdict line; T1 with a different injection, T2 and T3 under the changed criteria of D-010 and D-011, T4 without the day boundary. Confirmed by the final governor gate |
 | 5 | Latency curve at 5, 10, 30, 60 s | Met for window-end freshness, one run per interval ([latency](docs/evidence/M3.1/latency/README.md)) |
 | 6 | `obskit` and `dqkit` used by the services and the gate | Met. `watch` ran through the live day; its alerts are in [snapshot-before.txt](docs/evidence/M3.1/live/snapshot-before.txt) |
 | 7 | Independent oracle from Coinbase REST by another vendor | Met, with a fallback: Neon wrote the oracle; it ran out of quota before review, and the review ran on Opus ([report](docs/evidence/M3.2/report.md)) |
@@ -309,12 +310,12 @@ Drills T1 to T5 replay a 15-minute slice of the live capture (10:34 to 10:49 UTC
 websocket) through `drill.py`, each after a TaskManager restart ([drills](docs/evidence/M3.1/drills/README.md)). The
 rows show the final run of each. T2, T3 and the T5 variants were first void or failed; each harness fix has a RED file
 before its GREEN, and T2 and T3 are judged by the criteria of D-010 and D-011. The re-gate
-([gate review](ledger/reviews/M3.1-gate.md), Re-gate) reviewed the runs before these, not these.
+([gate review](ledger/reviews/M3.1-gate.md), Re-gate) reviewed the runs before these; the final governor gate ([governance.md](ledger/governance.md), Final gate) read these.
 
 | # | Failure | What must hold | Test or run | Result |
 |---|---|---|---|---|
 | T1 | Idle partition | Active products keep firing; watermark lag < 60 s; held products re-fire | `drill.py idle_partition` rerun: `watermark_advance_ms=76839`, lag 12.4 s and 8.8 s, 0 on every diff kind; held DOGE 12 re-fires, LTC 263 ([t1-rerun-verdict.txt](docs/evidence/M3.1/drills/t1-rerun-verdict.txt), re-fires in [t1-rerun-agg-fires.txt](docs/evidence/M3.1/drills/t1-rerun-agg-fires.txt)) | pass, but DOGE and LTC were held for the whole replay, not stopped for 3 min and resumed |
-| T2 | Zombie TaskManager | Job runs on the standby; producer epochs bumped; the zombie writes nothing after it is unpaused, silenced by its own heartbeat cancel or by Kafka fencing ([D-010](ledger/decisions.md) replaces the design's `ProducerFencedException` log line); 0 dup, 0 missing | `drill.py zombie_taskmanager` after the R3 fix: the five newest agg sink epochs each +1, `zombie_silenced_by=self_cancel fenced_log_lines=0`, 0 on every diff kind; the old TaskManager cancelled its tasks at 20:44:28 on its JobManager heartbeat timeout ([t2-r3-verdict.txt](docs/evidence/M3.1/drills/t2-r3-verdict.txt)). Broker fencing: `test_a_new_producer_with_the_same_transactional_id_fences_the_zombie` ([kafka-semantics.txt](docs/evidence/M3.1/drills/kafka-semantics.txt)) | pass per D-010. The final run shows self-cancel and the epoch increases; direct standby placement is recorded in the stage A run ([drills](docs/evidence/M3.1/drills/README.md)), not in the final one. Earlier runs: void, FAIL (harness read no epochs), 3 of 4 design items. The epoch item has no control run (R4) |
+| T2 | Zombie TaskManager | Job runs on the standby; producer epochs bumped; the zombie writes nothing after it is unpaused, silenced by its own heartbeat cancel or by Kafka fencing ([D-010](ledger/decisions.md) replaces the design's `ProducerFencedException` log line); 0 dup, 0 missing | `drill.py zombie_taskmanager` after the R3 fix: the epochs of the five highest-numbered agg sink ids each +1 (not the running job's producers; see R4 below), `zombie_silenced_by=self_cancel fenced_log_lines=0`, 0 on every diff kind; the old TaskManager cancelled its tasks at 20:44:28 on its JobManager heartbeat timeout ([t2-r3-verdict.txt](docs/evidence/M3.1/drills/t2-r3-verdict.txt)). Broker fencing: `test_a_new_producer_with_the_same_transactional_id_fences_the_zombie` ([kafka-semantics.txt](docs/evidence/M3.1/drills/kafka-semantics.txt)) | pass per D-010. The final run shows self-cancel and the epoch increases; direct standby placement is recorded in the stage A run ([drills](docs/evidence/M3.1/drills/README.md)), not in the final one. Earlier runs: void, FAIL (harness read no epochs), 3 of 4 design items. The epoch item has no control run (R4) |
 | T3 | Transaction timeout | The TaskManager is paused while `agg_1m` holds an open transaction with data ([D-011](ledger/decisions.md)). The 180 s pause exceeds the 60 s timeout and is shorter than the 900 s timeout; nothing is lost outside the pending range | `drill.py txn_timeout --param 60000`: `case=expiry pending=['streamagg-agg1m-0-4'] down_ms=180000 timeout_ms=60000 lost_outside_pending_interval=0`, 0 on every diff kind. A pending transaction was captured; the broker's expiry and the replay of that transaction are inferred from the pause and the timeout, not read ([t3-open-60000-verdict.txt](docs/evidence/M3.1/drills/t3-open-60000-verdict.txt)). `--param 900000`: `case=no_expiry` (derived from the same configured durations), same pending id, 0 on every diff kind ([t3-open-900000-verdict.txt](docs/evidence/M3.1/drills/t3-open-900000-verdict.txt)) | pass per D-011. That an open transaction aborts after its timeout is shown by `test_the_broker_aborts_a_transaction_left_open_past_its_timeout` ([test_kafka_semantics.py](tests/integration/test_kafka_semantics.py)), not by this drill. The two earlier runs were void (no pending transaction caught) |
 | T4 | Late burst | Held 20 min: trades in `trades_late`, correction, then the check exits 0. Held 5 min: re-fires only | `drill.py late_burst --param 1200`: `trades_late=6 oracle_check_exit=0`; 6 late = 6 derived by hand; three DOGE windows were missing before apply, then 81 of 81 windows, 0 diffs ([t4-1200-verdict.txt](docs/evidence/M3.1/drills/t4-1200-verdict.txt)). `--param 300`: `trades_late=0`, 81 of 81, 0 diffs, no correction ([t4-300-verdict.txt](docs/evidence/M3.1/drills/t4-300-verdict.txt)) | pass. Day boundary untested (R9); the 300 s re-fire count was not read from `agg_1m` |
 | T5 | Redeploy breaks state | Operator uids restore state; removing `sink-trades-late` fails until `--allowNonRestoredState`; conflicts 0 | `drill.py savepoint_redeploy`: 0 on every diff kind, `serve_version_conflict=0` ([t5-drill-verdict.txt](docs/evidence/M3.1/drills/t5-drill-verdict.txt)). [t5_variants.py](docs/evidence/M3.1/drills/t5_variants.py) after the R5 fix: `reordered_restored=True`, `conflicts=0 removed_refused=True removed_allowed=True`; without the flag the variant failed with `Cannot map checkpoint/savepoint state` (submit exit 31) ([t5-variants-r5-verdict.txt](docs/evidence/M3.1/drills/t5-variants-r5-verdict.txt)) | pass. The first variants run crashed in the harness; `count_drops` was never seen failing (R8) |
@@ -595,8 +596,11 @@ Over the live run `watermark_lag_s` has 163 samples where the other metrics have
   timeout: T3 caught a transaction that was still open, and that the broker expired it and Flink replayed its window is
   inferred from the configured durations ([D-011](ledger/decisions.md)). The broker's abort of an open transaction is
   shown only by `test_the_broker_aborts_a_transaction_left_open_past_its_timeout`.
-- **T2's epoch item has no control run (re-gate R4).** All five newest agg sink ids rose by exactly 1, the same
-  pattern a normal checkpoint gives, and whether they were the paused TaskManager's live producers is unverified
+- **T2's epoch item has no control run and read the wrong ids (re-gate R4, final gate).** The harness reads the five
+  highest-numbered agg sink ids on the broker ([drill.py](scripts/drill.py), `txn_epochs`). In the T3 runs the live
+  producer was `streamagg-agg1m-0-4` while the highest id was `-0-240`
+  ([t3-open-900000-verdict.txt](docs/evidence/M3.1/drills/t3-open-900000-verdict.txt)), so the ids T2 read were most
+  likely not the paused TaskManager's producers. T2 still passes D-010 on self-cancel and 0 diffs
   ([drills](docs/evidence/M3.1/drills/README.md), [gate review](ledger/reviews/M3.1-gate.md)).
 - **The T2 harness's `replay.wait()` is not asserted by a test (re-gate R7).** The branch did not fire in the runs.
 - **T4 is untested across a day boundary (re-gate R9).** No capture spans 00:00 UTC; captures start 2026-12-12 08:23
@@ -667,8 +671,12 @@ Neon and Opus, then SHIP WITH FIXES on the Neon re-gate; M1.4 got BLOCK, then SH
 M1.5, M1.6, M1.7, M2.1, M2.2 and M4.1 got SHIP WITH FIXES; the M3.2 fact-check failed the deliverable as incomplete
 while passing the oracle logic, and the refute review ruled HOLDS WITH FIXES; the M3.1 gate (Fable) is BLOCK on the
 drills and the T10 exit code, and its re-gate stayed BLOCK on T2 and T3. The final T2, T3 and T5 variants runs came
-after the re-gate under the lead's rulings D-010 and D-011 and have not been re-gated; the final governor gate audits
-them ([STATE.md](ledger/STATE.md)).
+after the re-gate under the lead's rulings D-010 and D-011. The final governor gate (Fable) read their verdict lines and
+logs, confirmed each PASS, and sent back three record gaps and the T2 epoch wording, all fixed; its verdict is
+ACCEPT-WITH-LIMITS ([governance.md](ledger/governance.md), Final gate). M1.2 (the DDL) got PASS WITH NOTES from a
+Sonnet data-reviewer standing in for Neon, filed only at the final gate ([M1.2-review.md](ledger/reviews/M1.2-review.md)).
+The M4.2 README fact-check (Sol) returned FAIL with 11 findings; all were applied and not re-checked
+([M4.2-factcheck-sol.md](ledger/reviews/M4.2-factcheck-sol.md)).
 
 Model fallbacks and deviations ([STATE.md](ledger/STATE.md), [governance.md](ledger/governance.md)):
 

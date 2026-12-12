@@ -128,7 +128,7 @@ Lead-direct fixes in window: 7932f7f (lint on figure generators), 3566b96 (drill
 
 Source: `ledger/trace.jsonl` rows 1980-2629 (11:13:16 to 18:09:11 UTC, 650 rows: 627 PostToolUse, 8 PostToolUseFailure, 7 SubagentStart, 8 SubagentStop). This project's rows only. Excluded: the prior tracer's own run (af0fd8b, 23 calls, 11:13-11:16); lead sessions for other projects (DE-essentials: 1cae3d00, c1b35975, bf50a2a9, ad9d4124, 5b105c5f; llm-safe-semantic-layer: 71b7fc17).
 
-No trace rows exist after 18:09:11. The M4.2 README commits (719d4b2 21:43, e113c19 21:44), the M4.2-fix commit 74445cc (22:02) and the Sol fact-check are not traced. See the untraced list below.
+Recovered rows: `ledger/trace.jsonl` rows 2630-2931 (302 rows, each with `recovered_from`, 18:15:07 to 22:05:15 UTC). The hook had written them to the llm-safe-semantic-layer ledger while the workspace `.claude` symlink pointed there (governance.md, "Trace gap"). The rows are included below. Only the Sol fact-check remains untraced (I-008). See the untraced list below.
 
 | agent | model | run_id (TRACE_CONTEXT echo) | skills loaded (preloaded frontmatter + Skill calls) | outcome | calls (failed) |
 |---|---|---|---|---|---|
@@ -139,40 +139,50 @@ No trace rows exist after 18:09:11. The M4.2 README commits (719d4b2 21:43, e113
 | data-reviewer aea8f32c | not in trace | 2026-12-12-M3.1-gate | agent-contract, ponytail-review, de-design-principles, verification-gate (preloaded); Skill pipeline-testing, data-quality | stopped 16:57:10 | 19 (0) |
 | pipeline-maintainer a9b10ca6 | not in trace | 2026-12-12-M3.1-drills-A | agent-contract, pipeline-operations (preloaded); Skill verification-gate, debugging, ponytail, ponytail-review | stopped 18:03:08 | 43 (0) |
 | results-capturer a2a13844 (Workflow m4-2-readme-part1) | not in trace | 2026-12-12-M4.2-readme-1 | agent-contract, results-capture (preloaded); Skill verification-gate, legit-data, official-docs-only, whiteboard, project-standards | stopped 17:08:09 | 72 (0), over 60 |
-| pipeline-maintainer adf07d74 | not in trace | 2026-12-12-M3.1-drills-B | agent-contract, pipeline-operations (preloaded); Skill verification-gate, debugging, ponytail | NO SubagentStop row; last call 18:05:15; status unverified | 15 (0) |
-| lead ca2d47e3 (this project) | not in trace | none (lead) | none | Workflows at 16:59:05 (m3-1-drills-continuation) and 16:59:58 (m4-2-readme-part1) | 31 (0) |
-| Sol fact-check (delegate, untraced) | not recorded | none | not recorded | ledger/reviews/M4.2-factcheck-sol.md, Verdict FAIL, 712-line README | not recorded |
-| M4.2-fix (results-capturer per brief, commit 74445cc) | not recorded | not recorded | not recorded | commit 74445cc 22:02, no trace rows | not recorded |
+| pipeline-maintainer adf07d74 | not in trace (sonnet not recorded) | 2026-12-12-M3.1-drills-B (recovered; 18:15 to 19:49) | agent-contract, pipeline-operations (preloaded); Skill verification-gate, debugging, ponytail (pre-18:09); Skill ponytail-review 19:25 | stopped 19:49:06 (SubagentStop now present; was "no end row") | 15 pre-18:09 + 24 recovered = 39 (0); PID-wait on pid 1580010 four times, 18:15 to 19:03 (I-006 loop, below) |
+| data-reviewer a65369dd | not in trace (Agent call not recorded) | 2026-12-12-M3.1-regate (recovered; 19:49 to 19:52) | agent-contract, ponytail-review, de-design-principles, verification-gate (preloaded); Skill verification-gate, pipeline-testing | stopped 19:52:09 | 16 (0) |
+| pipeline-maintainer a5131e47 | not in trace | 2026-12-12-M3.1-t3 (recovered; 19:55 to 20:38) | agent-contract, pipeline-operations (preloaded); Skill verification-gate, debugging, ponytail, ponytail-review; principle-prove-it-works NOT read | stopped 20:38:59 | 29 (0); governance finding 2 (ESCALATE) |
+| pipeline-maintainer a386bbf6 | not in trace | 2026-12-12-M3.1-drill-fixes (recovered; 20:39 to 21:22) | agent-contract, pipeline-operations (preloaded); Skill verification-gate, debugging, ponytail, ponytail-review; principle-prove-it-works NOT read; poteto-mode NOT read | stopped 21:22:59 | 26 (0); governance finding 2 (ESCALATE) |
+| results-capturer a6274c2e (README part 2: demo, whiteboard, drills; Opus per lead Agent row) | opus (lead Agent row) | 2026-12-12-M4.2-readme-2 (recovered; echoed 21:24:05) | agent-contract, results-capture (preloaded); Skill whiteboard, verification-gate, legit-data, ponytail, ponytail-review; debugging NOT loaded despite one failure | stopped 21:44:05; `git add` of README and demo at 21:43:49 (the trace does not show the commit result) | 104 (1), OVER 60 (L-009) |
+| web-fetch af2a1505 (Coinbase terms check, Sonnet per lead Agent row) | sonnet (lead Agent row) | none (no echo; no Bash) | none | ended 21:57:28 (2 WebFetch calls, no start or stop row) | 2 (0) |
+| results-capturer a2bd7b46 (M4.2-fix, commit 74445cc) | sonnet (lead Agent row) | M4.2-fix (echoed 21:57:56) | agent-contract, results-capture (preloaded); Skill verification-gate, ponytail; ponytail-review NOT loaded; poteto-mode not read | stopped 22:02:11 | 34 (0); edits ledger/reviews/M4.2-factcheck-sol.md by Bash (cat >>, sed -i) |
+| tracer a0c98d5c (this earlier tracer pass, run_id M4.2-trace) | haiku (frontmatter claude-haiku-5-5) | M4.2-trace (echoed 22:02:29) | run-trace, project-notebook (preloaded) | stopped 22:05:01 | 20 (0); committed ledger/agent-runs.md and lessons.md 22:04:58 |
+| lead ca2d47e3 (this project) | not in trace | none (lead) | none | Workflows at 16:59:05 (m3-1-drills-continuation) and 16:59:58 (m4-2-readme-part1); recovered Workflow 19:55:15 (m3-1-drills-final) | 31 pre-18:09 + 33 recovered = 64 (0); lead, not an agent, so no budget flag |
+| Sol fact-check (delegate, untraced) | not recorded | none | not recorded | dispatched by lead mcp delegate_task at 21:44:37; ledger/reviews/M4.2-factcheck-sol.md, Verdict FAIL | not recorded (I-008) |
 
 Failed calls (this project, 5 of 8 failures in window; the other 3 are DE-essentials lead calls, excluded):
 - 11:20:39 a266a2e2: `docker compose exec -T postgres psql` metric read. Cause not named in trace (unverified).
 - 13:38:48 ad121bc1: `sed -i` on t5_variants.py then a python import check, which used a renamed symbol. Cause not named (unverified).
 - 14:54:50 and 15:04:53 ad121bc1: identical `timeout 590 tail --pid=3893237 -f /dev/null; cat t2-rerun-verdict.txt`, two failures ten minutes apart, same arguments. Cause not named (unverified).
 - 15:32:42 a915340f: chained `ruff check && pytest && git add && git commit`. Cause not named (unverified).
+- 21:42:33 a6274c2e (recovered): `docker compose exec -T postgres psql ... select name, state, severity, raised_at, resolved_at from ops.alert`. Cause named in the output: `column "resolved_at" does not exist`. Next call 21:42:36 queried `select *` instead; debugging was not loaded first (uni-core).
 
 Loops (same tool and arguments 3+ times in one agent):
 - a915340f: waited on PID 551367 with `timeout 595 tail --pid=551367 -f /dev/null` six times, 15:59:41 to 16:47:46, about 10 minutes each. Five share identical text. Sends a process-wait poll loop through Bash; I-006 says wait for the notification.
 - ad121bc1: the same PID-wait pattern seven times, 13:58 to 15:04. Pairs with identical args: 13:58:43 and 13:59:21 (pid 3582051); 14:20:46 and 14:22:23 (pid 3729719); 14:44:58, 14:54:50 and 15:04:53 (pid 3893237, the last two failed). Repeated waits, not edit cycles.
 - aaeafeaf, a9b10ca6: two identical wait-with-tail calls each, below the threshold.
+- adf07d74 (recovered): PID-wait `timeout 590 tail --pid=...` 12 times, 18:15 to 19:43, four of them on pid 1580010 (18:15, 18:25, 18:34, 18:43 and later, arguments vary by log line). Same process-wait poll as I-006 forbids. Not identical text, so not counted in the exact-repeat check.
 
 Skipped skills (per trace; preloaded counted as loaded, L-012):
 - poteto-mode (CLAUDE.md "Process: poteto-mode"): read only by aaeafeaf (11:22:11). The other five builder runs never read it.
 - ponytail-review (CLAUDE.md "on your diff before handoff"): not loaded by aaeafeaf, ad121bc1, a915340f, adf07d74 (a9b10ca6 loaded it).
 - debugging (uni-core: before any fix on a failure): not loaded by ad121bc1, which made the sed edit at 13:38 and had three failures.
+- Recovered rows: debugging not loaded by a6274c2e (one failure, 21:42:33). principle-prove-it-works not read by a5131e47 or a386bbf6 (PLAN.md:59; governance finding 2). poteto-mode not read by a5131e47, a386bbf6, a6274c2e, a2bd7b46. ponytail-review not loaded by a2bd7b46 (its Bash edits were to a review file, not code).
 
 Agent checks:
 - Over 60 calls: results-capturer a2a13844, 72 calls in M4.2 README part 1. Brief too wide for one Workflow spawn. Repeats L-009.
+- Over 60 calls (recovered): results-capturer a6274c2e, 104 calls in M4.2 README part 2 (21:24 to 21:44). Brief too wide for one spawn. Repeats L-009. The brief-template budget line exists (45 stop, 60 cap); the brief this run was spawned with is not in the trace, so whether it carried that line is unverified.
 - Started 3+ times for the same reason: pipeline-maintainer drills run_ids M3.1-drills, M3.1-drills-A, M3.1-drills-B (13:35, 16:59, 18:03) for the blocked T2, T3, T4, T5, T10 drills. The trace has no `why` field; the reason is the run_id and the Workflow text. Unverified beyond that; not read from a transcript here.
-- No status: adf07d74 (M3.1-drills-B) has no SubagentStop row. Its output is unverified until its ledger rows are read.
+- No status: adf07d74 (M3.1-drills-B) had no SubagentStop row in the pre-18:09 rows. Recovered rows give SubagentStop at 19:49:06, so it is closed. Its output is still unverified until its ledger rows are read.
 - Background launch with no end: none beyond adf07d74 above.
 
 Other notes:
-- The Workflow m3-1-drills-continuation says "then Fable re-gate on the blocked items". No re-gate agent starts after 18:03. STATE.md (line 51) records "No further re-gate loop (I-010)". The re-gate was dropped, not traced.
+- The Workflow m3-1-drills-continuation says "then Fable re-gate on the blocked items". No re-gate agent starts before 18:09. The recovered rows show a data-reviewer re-gate (a65369dd, run_id M3.1-regate, 19:49 to 19:52). STATE.md (line 51) records "No further re-gate loop (I-010)"; the trace and STATE disagree, and the re-gate output file is not read here.
 - Correction to the prior section: it said every listed run echoed TRACE_CONTEXT in its first Bash. a266a2e2 did not (11:13:19 grep, no echo).
 - The M3.1 gate file ledger/reviews/M3.1-gate.md is written by aea8f32c (16:53-16:57) per the trace; its content was not read here.
 
-Untraced runs (I-008 and a gap after 18:09:11):
-- Sol fact-check of the README (ledger/reviews/M4.2-factcheck-sol.md, Verdict FAIL): delegate, no trace rows.
-- M4.2 README build commits 719d4b2 and e113c19 (21:43-21:44): no trace rows.
-- M4.2-fix commit 74445cc (22:02), the results-capturer run named in the brief: no trace rows. Its run_id and skills are unverified.
-- Every trace row after 18:09:11 is missing from ledger/trace.jsonl for this project.
+Untraced runs (I-008):
+- Sol fact-check of the README (ledger/reviews/M4.2-factcheck-sol.md, Verdict FAIL): delegate, no agent rows. The lead's delegate_task call at 21:44:37 is traced; its result is not.
+- M4.2 README build commits 719d4b2 and e113c19 (21:43-21:44): the README part 2 run a6274c2e covers this window; the trace shows its `git add` at 21:43:49 but not who ran the commit.
+- M4.2-fix commit 74445cc (22:02): now traced as a2bd7b46 (M4.2-fix, echo at 21:57:56).
+- Trace gap 18:09 to 22:05 is resolved: 302 recovered rows (rows 2630-2931) cover 18:15 to 22:05. The earlier "no rows after 18:09" statement was wrong. Cause: the workspace `.claude` symlink pointed at another project, so the hook wrote to that project's ledger (governance.md, "Trace gap"). Lesson L-017.
