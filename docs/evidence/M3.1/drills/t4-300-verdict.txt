@@ -1,0 +1,6 @@
+command: uv run python scripts/drill.py late_burst data/capture/live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz --param 300 (after docker compose restart taskmanager), 18:43-19:06 UTC
+hand-derived expectation: a 300 s hold arrives with the watermark near t+298 s, below window end + 600 s for every trade, so 0 late and 0 diffs without --apply
+stats rows=8851 rejected=0 keys=8851 duplicates=0
+day=2026-12-12 windows_batch=81 windows_stream=81 diffs=0
+PASS late_burst: hold_s=300 trades_late=0 oracle_check_exit=0
+exit=0

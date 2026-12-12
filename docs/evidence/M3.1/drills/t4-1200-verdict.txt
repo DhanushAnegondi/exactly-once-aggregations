@@ -1,0 +1,12 @@
+command: uv run python scripts/drill.py late_burst data/capture/live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz --param 1200 (after docker compose restart taskmanager), 18:04-18:43 UTC
+hand-derived expectation (logs/M3.1-drills-B/t4-expectation.txt): trades 8851 doge 23 expected_late_if_wm_stuck_at_last_non_doge_minus_2s 6 first 2026-12-12 10:34:00.031035+00:00 last 2026-12-12 10:48:59.865565+00:00
+stats rows=8851 rejected=0 keys=8851 duplicates=0
+day=2026-12-12 windows_batch=81 windows_stream=78 diffs=3
+diff missing_in_stream DOGE-USD 2026-12-12T10:34:00+00:00
+diff missing_in_stream DOGE-USD 2026-12-12T10:35:00+00:00
+diff missing_in_stream DOGE-USD 2026-12-12T10:37:00+00:00
+run_id=2026-12-12-1e04cf6713b8111f applied=True
+stats rows=8851 rejected=0 keys=8851 duplicates=0
+day=2026-12-12 windows_batch=81 windows_stream=81 diffs=0
+PASS late_burst: hold_s=1200 trades_late=6 oracle_check_exit=0
+exit=0
