@@ -14,6 +14,7 @@ log = logging.getLogger("obskit")
 
 Severity = Literal["warn", "page"]
 METRIC_RETENTION = timedelta(days=14)
+PRUNE_EVERY = timedelta(hours=1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,6 +123,7 @@ class Obs:
         self._store, self._clock, self._notify = store, clock, notify
         self._state: dict[Key, Severity | None] = {}
         self._breach_since: dict[Key, datetime] = {}
+        self._pruned_at: datetime | None = None
 
     def metric(
         self, name: str, value: float, labels: Mapping[str, str] | None = None
@@ -174,7 +176,11 @@ class Obs:
         )
 
     def prune(self) -> None:
-        self._store.prune_metrics(self._clock() - METRIC_RETENTION)
+        now = self._clock()
+        if self._pruned_at is not None and now - self._pruned_at < PRUNE_EVERY:
+            return
+        self._pruned_at = now
+        self._store.prune_metrics(now - METRIC_RETENTION)
 
     def _current(self, key: Key, labels: Mapping[str, str]) -> Severity | None:
         if key not in self._state:

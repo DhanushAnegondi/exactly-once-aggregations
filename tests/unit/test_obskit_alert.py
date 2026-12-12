@@ -145,3 +145,14 @@ def test_webhook_failure_is_logged_without_the_url(
         webhook_notifier("http://hook.test/secret-token", client)(row())
     assert "webhook_failed" in caplog.text
     assert "secret-token" not in caplog.text
+
+
+def test_prune_runs_at_most_once_an_hour() -> None:
+    obs, store, clock, _ = make()
+    obs.prune()
+    clock.advance(3599)
+    obs.prune()
+    assert len(store.pruned) == 1
+    clock.advance(1)
+    obs.prune()
+    assert len(store.pruned) == 2
