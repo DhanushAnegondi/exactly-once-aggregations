@@ -605,3 +605,11 @@ def test_txn_epochs_describes_only_the_newest_agg_sink_ids_not_every_id_the_brok
     described.clear()
     assert drill.txn_epochs(run, ["streamagg-agg1m-0-299"]) == {"streamagg-agg1m-0-299": 3}
     assert described == ["streamagg-agg1m-0-299"]
+
+
+def test_parse_epochs_keeps_a_row_whose_last_column_is_empty_as_kafka_4_prints_it():
+    real = (
+        "CoordinatorId\tTransactionalId      \tProducerId\tProducerEpoch\tTransactionState\tTransactionTimeoutMs\tCurrentTransactionStartTimeMs\tTransactionDurationMs\tTopicPartitions\t\n"
+        "1            \tstreamagg-agg1m-0-178\t15056     \t0            \tEmpty           \t900000              \tNone                         \tNone                 \t               \t"
+    )
+    assert drill.parse_epochs(real) == {"streamagg-agg1m-0-178": 0}

@@ -41,7 +41,7 @@ def pending_transactions(text: str, prefix: str) -> list[str]:
 def parse_epochs(text: str) -> dict[str, int]:
     epochs, columns = {}, []
     for line in text.splitlines():
-        cells = line.split()
+        cells = [cell.strip() for cell in line.split("\t")]
         if "TransactionalId" in cells:
             columns = cells
         elif columns and len(cells) >= len(columns):
