@@ -1,0 +1,25 @@
+command: uv run python docs/evidence/M3.1/drills/t5_variants.py data/capture/live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz (after docker compose restart taskmanager), 19:24-19:43 UTC
+script result: exit 1, no verdict line; traceback at t5_variants.py:104 -> :37 stop():
+subprocess.CalledProcessError: Command '['docker', 'compose', 'exec', '-T', 'jobmanager', 'flink', 'stop', '--savepointPath', 'file:///flink/savepoints', '5a6bb273fbfafbe1d00d12d891b44844']' returned non-zero exit status 1.
+jobmanager 19:43:42: Failed to trigger checkpoint ... Source: trades -> PROCESS ... is not being executed at the moment (stop-with-savepoint 2.5 s after the --allowNonRestoredState restore at 19:43:39)
+read afterwards from Flink REST, Postgres and agg_1m:
+d864fe0af6da8837df367c71b94e0017 streamagg FINISHED restored_from file:/flink/savepoints/savepoint-a08f13-395f247911c2 vertices ['Source: trades -> PROCESS, _stream_key_b', 'TumblingEventTimeWindows -> (Map, Map ->']
+808b65a2c98b67c6411c64a165bd71e9 streamagg FAILED restored_from - vertices []
+5a6bb273fbfafbe1d00d12d891b44844 streamagg RUNNING restored_from file:/flink/savepoints/savepoint-d864fe-da24e5d21e2a vertices ['Source: trades -> PROCESS, _stream_key_b', 'TumblingEventTimeWindows, Map -> Sink: W']
+808b65 root exception: Caused by: java.util.concurrent.CompletionException: java.lang.IllegalStateException: Failed to rollback to checkpoint/savepoint file:/flink/savepoints/savepoint-d864fe-da24e5d21e2a. Cannot map checkpoint/savepoint state for operator 76038ec8162f7400603d75605843cb1c to the new program, because the operator is not available in the new program. If you want to allow to skip this, you can set the --al
+oracle after the run (no trades since 19:41 UTC): until=2026-12-12T10:48:00+00:00 duplicates=0 short=0 missing=0 mismatched=0 extra=0 serve_version_conflict=0
+exit=0
+BTC-USD fires=14 windows=14 refires=0 count_drops=0
+DOGE-USD fires=11 windows=11 refires=0 count_drops=0
+ETH-USD fires=14 windows=14 refires=0 count_drops=0
+LTC-USD fires=14 windows=14 refires=0 count_drops=0
+SOL-USD fires=14 windows=14 refires=0 count_drops=0
+XRP-USD fires=14 windows=14 refires=0 count_drops=0
+agg_fires exit=0
+restore of the live pipeline:
+tm before restart: running Up 21 minutes (healthy)
+app services up at 2026-12-12T19:47:54.530268+00:00
+fresh row seen after 41 s; DOGE-USD,2026-12-12 19:47:00+00,1 | BTC-USD,2026-12-12 19:47:00+00,8
+job 0e0cd2181ee4aab3948241224050f24c RUNNING exceptions 0 interval_ms 30000
+streamagg-ingest-1 running | streamagg-jobmanager-1 running | streamagg-kafka-1 running | streamagg-postgres-1 running | streamagg-serve-1 running | streamagg-taskmanager-1 running | streamagg-watch-1 running
+exit=0

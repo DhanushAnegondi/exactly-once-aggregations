@@ -115,3 +115,23 @@ no `streamagg-agg1m` id in Ongoing, PrepareCommit or PrepareAbort.
   budget (L-009), so 900000 was run instead to put the job back.
 - End state: the broker shows the newest agg sink id `streamagg-agg1m-0-228` with `TransactionTimeoutMs 900000`
   (in `t3-900000-verdict.txt`). The TaskManager log printed no `transaction.timeout.ms` line in the last 10 min.
+
+## Stage B (run_id 2026-12-12-M3.1-drills-B)
+Same 15-min slice; `docker compose restart taskmanager` before each run, no exit 239 seen (TM `running` before every
+restart). Full logs: `logs/M3.1-drills-B/` (git-ignored).
+
+| Drill | Command | Exit | Verdict line (verbatim) | Observed vs design | Result |
+|---|---|---|---|---|---|
+| T4 1200 | `drill.py late_burst <slice> --param 1200` | 0 | `PASS late_burst: hold_s=1200 trades_late=6 oracle_check_exit=0` | 6 late = 6 hand-derived (DOGE windows ending 10 min before the watermark, stuck at the last non-DOGE trade - 2 s); stream short 3 DOGE windows (10:34, 10:35, 10:37), `--apply` run_id 2026-12-12-1e04cf6713b8111f, then 81/81 windows, 0 diffs (`t4-1200-verdict.txt`) | PASS |
+| T4 300 | same, `--param 300` | 0 | `PASS late_burst: hold_s=300 trades_late=0 oracle_check_exit=0` | 0 late, 81/81 windows, 0 diffs with no correction; the re-fire count was not read from agg_1m (`t4-300-verdict.txt`) | PASS |
+| T5 drill | `drill.py savepoint_redeploy <slice>` | 0 | `PASS savepoint_redeploy: duplicates=0 short=0 missing=0 mismatched=0 extra=0 serve_version_conflict=0` | restored from `savepoint-4e70d5-...`; agg_1m 81 windows, 0 re-fires, `count_drops=0` (`t5-drill-verdict.txt`) | PASS |
+| T5 variants | `t5_variants.py <slice>` | 1 | none: `CalledProcessError` from `flink stop` at t5_variants.py:104 | reordered restored from sp1, oracle 0 diffs, conflicts 0, `count_drops=0`; no-late-sink without flag FAILED `Cannot map checkpoint/savepoint state for operator 76038ec8...`; with `--allowNonRestoredState` RUNNING from `savepoint-d864fe-...`; third stop failed (`t5-variants-verdict.txt`) | FAIL (harness), design items observed |
+
+- The day-boundary part of T4 is untested: no capture spans 00:00 UTC (captures start 2026-12-12 08:23 UTC).
+- T5 variants root cause: `t5_variants.py:50-51` `settled` returns as soon as the job reports a savepoint restore,
+  which is known at job start, before its tasks run; the stop 2.5 s later found the source task not running. Fix to
+  test first: wait for a completed checkpoint after the restore. Not fixed or rerun in this stage (call budget).
+- `count_drops` in `agg_fires.py` (a fire whose `trade_count` is not above the window's earlier max) has not been
+  seen failing on a mutant.
+- Live pipeline restored: reset at 30000, job 0e0cd218 RUNNING, 0 exceptions, ingest/serve/watch up with `--no-deps`,
+  fresh `serve.agg_1m` row 41 s after start (`t5-variants-verdict.txt`).
