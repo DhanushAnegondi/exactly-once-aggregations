@@ -589,3 +589,19 @@ def test_fenced_count_reads_only_taskmanager_logs_since_the_pause():
     log = "x ProducerFencedException\ny\nz ProducerFencedException\n"
     assert drill.fenced_lines(lambda cmd: seen.append(cmd) or log, "2026-12-12T14:30:00+00:00") == 2
     assert seen == [chaos.compose("logs", "--since", "2026-12-12T14:30:00+00:00", "taskmanager")]
+
+
+def test_txn_epochs_describes_only_the_newest_agg_sink_ids_not_every_id_the_broker_remembers():
+    listing = TXN_LIST.splitlines()[0] + "\n" + "\n".join(f"streamagg-agg1m-0-{i}\t0\t4001\tCompleteCommit\t" for i in (9, 300, 12, 299, 296, 298, 297, 2))
+    described = []
+
+    def run(cmd):
+        if "list" in cmd:
+            return listing
+        described.append(cmd[-1])
+        return DESCRIBE.replace("streamagg-agg1m-0-12", cmd[-1]).format(epoch=3)
+
+    assert list(drill.txn_epochs(run)) == ["streamagg-agg1m-0-300", "streamagg-agg1m-0-299", "streamagg-agg1m-0-298", "streamagg-agg1m-0-297", "streamagg-agg1m-0-296"]
+    described.clear()
+    assert drill.txn_epochs(run, ["streamagg-agg1m-0-299"]) == {"streamagg-agg1m-0-299": 3}
+    assert described == ["streamagg-agg1m-0-299"]

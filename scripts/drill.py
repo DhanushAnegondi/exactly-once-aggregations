@@ -19,7 +19,8 @@ WINDOW_MS = 60000
 WATERMARK_LAG_LIMIT_S = 60
 METRIC_FETCH_S = 3
 PENDING_STATES = {"Ongoing", "PrepareCommit", "PrepareAbort"}
-SINK_PREFIX = "streamagg"
+AGG_TXN_PREFIX = "streamagg-agg1m-"
+NEWEST_TXN_IDS = 5
 STANDBY_UP = compose("--profile", "drill", "up", "-d", "--no-deps", "taskmanager-standby")
 WINDOWS_SQL = "copy (select count(*) from serve.agg_1m) to stdout with csv"
 
@@ -93,9 +94,11 @@ def savepoint_path(out: str) -> str:
     return found.group(1)
 
 
-def txn_epochs(run: Run) -> dict[str, int]:
-    ids = [line.split()[0] for line in run(kafka_cmd("kafka-transactions.sh", "list")).splitlines()[1:] if line.strip()]
-    ids = [i for i in ids if i.startswith(SINK_PREFIX)]
+def txn_epochs(run: Run, ids: list[str] | None = None) -> dict[str, int]:
+    if ids is None:
+        listed = [line.split()[0] for line in run(kafka_cmd("kafka-transactions.sh", "list")).splitlines()[1:] if line.strip()]
+        agg = [i for i in listed if i.startswith(AGG_TXN_PREFIX)]
+        ids = sorted(agg, key=lambda i: int(i.rsplit("-", 1)[1]), reverse=True)[:NEWEST_TXN_IDS]
     return parse_epochs("\n".join(run(kafka_cmd("kafka-transactions.sh", "describe", "--transactional-id", i)) for i in ids))
 
 
@@ -164,7 +167,7 @@ def zombie_taskmanager(client: httpx.Client, file: Path, pause_s: float = 90) ->
     chaos.wait(lambda: chaos.job_running(client), "job did not fail over", time.sleep, timeout_s=300)
     sh(compose("unpause", "taskmanager"))
     new_checkpoint(client)
-    after = txn_epochs(sh)
+    after = txn_epochs(sh, list(before))
     fenced = fenced_lines(sh, paused_at)
     replay.wait()
     report, _ = chaos.settle(sh, trades)
