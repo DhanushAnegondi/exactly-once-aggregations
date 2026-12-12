@@ -156,3 +156,15 @@ def test_prune_runs_at_most_once_an_hour() -> None:
     clock.advance(1)
     obs.prune()
     assert len(store.pruned) == 2
+
+
+def test_a_failed_alert_insert_leaves_the_state_unset_so_the_next_call_retries() -> None:
+    obs, store, _, sent = make()
+    real = store.add_alert
+    store.add_alert = lambda row: (_ for _ in ()).throw(RuntimeError("db down"))
+    with pytest.raises(RuntimeError, match="db down"):
+        obs.alert(LAG, 61.0)
+    store.add_alert = real
+    obs.alert(LAG, 61.0)
+    assert [a.state for a in store.alerts] == ["firing"]
+    assert len(sent) == 1

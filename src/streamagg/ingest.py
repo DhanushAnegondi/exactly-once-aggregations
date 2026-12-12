@@ -5,7 +5,7 @@ import logging
 import math
 import os
 import signal
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from functools import partial
@@ -15,6 +15,7 @@ from time import monotonic, sleep
 from typing import Any
 
 import httpx
+import psycopg
 from confluent_kafka import (
     Consumer,
     KafkaError,
@@ -26,6 +27,8 @@ from confluent_kafka import (
 from websockets.exceptions import ConnectionClosed
 from websockets.sync.client import connect
 
+from obskit.alert import Obs, PgStore
+from obskit.checks import heartbeat_gap
 from streamagg.trade import (
     PRODUCT_PARTITION,
     Trade,
@@ -49,6 +52,11 @@ BOUNDS_ATTEMPTS = 5
 log = logging.getLogger("streamagg.ingest")
 
 Fill = Callable[[str, int, int], list[Trade]]
+Report = Callable[[str, float, Mapping[str, str]], None]
+
+
+def no_report(name: str, value: float, labels: Mapping[str, str]) -> None:
+    pass
 
 
 class IngestError(RuntimeError):
@@ -64,6 +72,7 @@ class Feed:
     ws_url: str
     rest_url: str
     capture_dir: Path
+    report: Report = no_report
 
 
 def to_trade(
@@ -90,6 +99,7 @@ def handle(
     batch: list[Trade],
     fill: Fill,
     received_at: datetime,
+    report: Report = no_report,
 ) -> None:
     kind = msg.get("type")
     if kind == "error":
@@ -101,7 +111,14 @@ def handle(
     product = msg["product_id"]
     if kind == "heartbeat":
         last = pending_max_id.get(product)
-        if last is not None and msg["last_trade_id"] > last:
+        if last is None:
+            return
+        report(
+            "ingest_gap",
+            float(heartbeat_gap(msg["last_trade_id"], last)),
+            {"product_id": product},
+        )
+        if msg["last_trade_id"] > last:
             batch.extend(fill(product, last, msg["last_trade_id"] + 1))
             pending_max_id[product] = msg["last_trade_id"]
         return
@@ -272,6 +289,24 @@ def start(feed: Feed) -> tuple[Producer, dict[str, int]]:
     return producer, max_id
 
 
+def heartbeat_ages(
+    seen: Mapping[str, float], products: tuple[str, ...], now: float, started: float
+) -> dict[str, float]:
+    return {p: now - seen.get(p, started) for p in products}
+
+
+def _reporter(conn: psycopg.Connection) -> Report:
+    obs = Obs(PgStore(conn), lambda: datetime.now(UTC))
+
+    def report(name: str, value: float, labels: Mapping[str, str]) -> None:
+        try:
+            obs.metric(name, value, labels)
+        except psycopg.Error as e:
+            log.warning("metric_failed name=%s error=%s", name, type(e).__name__)
+
+    return report
+
+
 def live(feed: Feed) -> None:
     producer, pending_max_id = start(feed)
     feed.capture_dir.mkdir(parents=True, exist_ok=True)
@@ -291,7 +326,9 @@ def live(feed: Feed) -> None:
                 }
             )
         )
-        deadline = monotonic() + BATCH_S
+        started = monotonic()
+        deadline = started + BATCH_S
+        heartbeat_seen: dict[str, float] = {}
         while True:
             try:
                 raw = ws.recv(timeout=max(0.0, deadline - monotonic()))
@@ -302,8 +339,15 @@ def live(feed: Feed) -> None:
                     commit(producer, feed.topic, batch, capture)
                 raise
             if raw is not None:
-                handle(json.loads(raw), pending_max_id, batch, fill, datetime.now(UTC))
+                msg = json.loads(raw)
+                if msg.get("type") == "heartbeat":
+                    heartbeat_seen[msg["product_id"]] = monotonic()
+                handle(msg, pending_max_id, batch, fill, datetime.now(UTC), feed.report)
             if monotonic() >= deadline:
+                for product, age in heartbeat_ages(
+                    heartbeat_seen, feed.products, monotonic(), started
+                ).items():
+                    feed.report("ingest_heartbeat_age_s", age, {"product_id": product})
                 if batch:
                     commit(producer, feed.topic, batch, capture)
                 deadline = monotonic() + BATCH_S
@@ -393,6 +437,10 @@ def main(argv: list[str] | None = None) -> None:
     )
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     if args.mode == "live":
-        live(feed)
+        with psycopg.connect(
+            os.environ.get("PG_DSN", "postgresql://streamagg@localhost:5432/streamagg"),
+            autocommit=True,
+        ) as conn:
+            live(replace(feed, report=_reporter(conn)))
     else:
         replay(feed, args.file, dict(args.hold))

@@ -158,11 +158,12 @@ class Obs:
             target = breached[-1][0] if held else current
         if target == current:
             return
-        self._state[key] = target
         severity = target or current
         assert severity is not None
         threshold = dict(rule.tiers)[severity]
         self._emit(
+            key,
+            target,
             AlertRow(
                 raised_at=now,
                 name=name,
@@ -172,7 +173,7 @@ class Obs:
                 value=value if math.isfinite(value) else None,
                 threshold=threshold,
                 message=f"{name} {value} {'above' if target else 'back under'} {threshold}",
-            )
+            ),
         )
 
     def prune(self) -> None:
@@ -188,8 +189,9 @@ class Obs:
             self._state[key] = last[1] if last and last[0] == "firing" else None
         return self._state[key]
 
-    def _emit(self, row: AlertRow) -> None:
+    def _emit(self, key: Key, target: Severity | None, row: AlertRow) -> None:
         self._store.add_alert(row)
+        self._state[key] = target
         log.warning(
             "alert %s",
             json.dumps({**asdict(row), "raised_at": row.raised_at.isoformat()}),

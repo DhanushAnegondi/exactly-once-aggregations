@@ -7,9 +7,11 @@ import psycopg
 import pytest
 from confluent_kafka import Producer
 
+from dqkit.runner import Result, record
 from obskit import kafka
-from obskit.__main__ import _next_offset, _window_ends
+from obskit.__main__ import _next_offset, _recorded, _recorded_rows, _window_ends
 from obskit.alert import Obs, PgStore
+from streamagg import ingest, serve
 
 BOOTSTRAP = "localhost:9092"
 T0 = datetime(2026, 12, 12, 12, 0, 0, tzinfo=UTC)
@@ -125,3 +127,32 @@ def test_probes_against_real_kafka_transactions(
     finally:
         probe.close()
         log_end.close()
+
+
+def test_watch_turns_ingest_gap_serve_conflict_and_dq_violation_into_ops_alert_rows(
+    conn: psycopg.Connection,
+) -> None:
+    ingest.handle(
+        {"type": "heartbeat", "product_id": "BTC-USD", "last_trade_id": 105},
+        {"BTC-USD": 100},
+        [],
+        lambda *_: [],
+        datetime.now(UTC),
+        report=ingest._reporter(conn),
+    )
+    conn.execute(serve.CONFLICT_METRIC, (2.0,))
+    record(conn, [Result("agg_gap", 1, [])], datetime.now(UTC))
+    now = datetime.now(UTC)
+    clock = [now]
+    obs = Obs(PgStore(conn), lambda: clock[0])
+    for at in (now, now + timedelta(seconds=10)):
+        clock[0] = at
+        _recorded(obs, _recorded_rows(conn), at)
+    fired = conn.execute(
+        "select name, labels, state, severity from ops.alert order by name"
+    ).fetchall()
+    assert fired == [
+        ("dq_violations", {"check": "agg_gap"}, "firing", "page"),
+        ("ingest_gap", {"product_id": "BTC-USD"}, "firing", "page"),
+        ("serve_version_conflict", {}, "firing", "page"),
+    ]

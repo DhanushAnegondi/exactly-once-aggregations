@@ -324,3 +324,34 @@ def test_unknown_product_in_env_exits_2(monkeypatch: pytest.MonkeyPatch) -> None
     with pytest.raises(SystemExit) as exit_:
         ingest.main(["live"])
     assert exit_.value.code == 2
+
+
+def reported(messages: list[dict], pending: dict[str, int]) -> list[tuple]:
+    seen: list[tuple] = []
+    for msg in messages:
+        ingest.handle(
+            msg, pending, [], Rest(), NOW, report=lambda *args: seen.append(args)
+        )
+    return seen
+
+
+def test_each_heartbeat_reports_the_gap_before_the_fill_and_zero_when_none() -> None:
+    got = reported(
+        [heartbeat("SOL-USD", 10), heartbeat("SOL-USD", 10)], {"SOL-USD": 7}
+    )
+    assert got == [
+        ("ingest_gap", 3.0, {"product_id": "SOL-USD"}),
+        ("ingest_gap", 0.0, {"product_id": "SOL-USD"}),
+    ]
+
+
+def test_heartbeat_before_the_product_is_seeded_and_matches_report_nothing() -> None:
+    assert reported([heartbeat("LTC-USD", 3), match("LTC-USD", 4)], {}) == []
+
+
+def test_heartbeat_age_is_seconds_since_the_last_heartbeat_with_start_as_the_floor() -> None:
+    seen = {"BTC-USD": 100.0}
+    assert ingest.heartbeat_ages(seen, ("BTC-USD", "ETH-USD"), now=112.5, started=90.0) == {
+        "BTC-USD": 12.5,
+        "ETH-USD": 22.5,
+    }

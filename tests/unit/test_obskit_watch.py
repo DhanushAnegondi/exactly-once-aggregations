@@ -1,9 +1,9 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import httpx
 from obskit_fakes import T0, FakeClock, FakeConsumer, FakeMessage, FakeStore
 
-from obskit.__main__ import Watch, tick
+from obskit.__main__ import Recorded, Watch, tick
 from obskit.alert import Obs
 from obskit.checks import RollingCount
 
@@ -38,7 +38,9 @@ def flink(jobs: list[dict], down: bool = False) -> httpx.Client:
     return httpx.Client(transport=httpx.MockTransport(handler), base_url="http://flink")
 
 
-def watch(client: httpx.Client) -> tuple[Watch, FakeStore]:
+def watch(
+    client: httpx.Client, recorded: list[Recorded] | None = None
+) -> tuple[Watch, FakeStore]:
     store, clock = FakeStore(), FakeClock()
     ends = {"BTC-USD": T0 - timedelta(seconds=30)}
     return (
@@ -53,6 +55,7 @@ def watch(client: httpx.Client) -> tuple[Watch, FakeStore]:
             next_offset=lambda: 3,
             window_ends=lambda: ends,
             late_counts=RollingCount(600),
+            recorded=lambda: recorded or [],
         ),
         store,
     )
@@ -103,3 +106,63 @@ def test_a_failed_job_pages_and_skips_checkpoint_metrics() -> None:
     assert values(store)["job_not_running"] == 1.0
     assert store.alerts[0].name == "job_not_running"
     assert "checkpoint_size_bytes" not in values(store)
+
+
+def at(seconds_ago: float) -> datetime:
+    return T0 - timedelta(seconds=seconds_ago)
+
+
+def alerts_for(recorded: list[Recorded], name: str) -> list[tuple[str, str, str]]:
+    w, store = watch(flink([JOB]), recorded)
+    tick(w)
+    return [(a.name, a.severity, a.state) for a in store.alerts if a.name == name]
+
+
+def test_tick_pages_on_a_recorded_serve_conflict_and_dq_violation() -> None:
+    recorded = [
+        Recorded("serve_version_conflict", {}, at(5), 2.0),
+        Recorded("dq_violations", {"check": "agg_gap"}, at(3600), 1.0),
+    ]
+    assert alerts_for(recorded, "serve_version_conflict") == [
+        ("serve_version_conflict", "page", "firing")
+    ]
+    assert alerts_for(recorded, "dq_violations") == [("dq_violations", "page", "firing")]
+
+
+def test_tick_stays_quiet_on_a_clean_dq_run_and_a_zero_gap() -> None:
+    recorded = [
+        Recorded("dq_violations", {"check": "agg_gap"}, at(3600), 0.0),
+        Recorded("ingest_gap", {"product_id": "BTC-USD"}, at(1), 0.0),
+    ]
+    w, store = watch(flink([JOB]), recorded)
+    tick(w)
+    assert not [a for a in store.alerts if a.name in ("dq_violations", "ingest_gap")]
+
+
+def test_a_recorded_ingest_gap_pages_after_the_ten_second_hold() -> None:
+    w, store = watch(
+        flink([JOB]), [Recorded("ingest_gap", {"product_id": "BTC-USD"}, at(0), 3.0)]
+    )
+    tick(w)
+    assert not [a for a in store.alerts if a.name == "ingest_gap"]
+    w.clock.advance(10)
+    tick(w)
+    assert [(a.name, a.labels) for a in store.alerts if a.name == "ingest_gap"] == [
+        ("ingest_gap", {"product_id": "BTC-USD"})
+    ]
+
+
+def test_heartbeat_age_over_ten_seconds_pages_and_a_silent_ingest_is_infinitely_old() -> None:
+    fresh = Recorded("ingest_heartbeat_age_s", {"product_id": "BTC-USD"}, at(1), 11.0)
+    silent = Recorded("ingest_heartbeat_age_s", {"product_id": "ETH-USD"}, at(120), 0.5)
+    w, store = watch(flink([JOB]), [fresh, silent])
+    tick(w)
+    got = {a.labels["product_id"] for a in store.alerts if a.name == "ingest_heartbeat_age_s"}
+    assert got == {"BTC-USD", "ETH-USD"}
+
+
+def test_an_old_serve_conflict_resolves() -> None:
+    w, store = watch(flink([JOB]), [Recorded("serve_version_conflict", {}, at(3600), 2.0)])
+    store.seeded[("serve_version_conflict", ())] = ("firing", "page")
+    tick(w)
+    assert [a.state for a in store.alerts if a.name == "serve_version_conflict"] == ["resolved"]
