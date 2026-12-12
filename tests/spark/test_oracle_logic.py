@@ -1,14 +1,13 @@
-import json
-import threading
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import psycopg
 import pytest
 from psycopg.rows import dict_row
 
+from dqkit.runner import load_checks, run_checks
 from streamagg import spark_oracle as oracle
+from tests.spark.conftest import ROOT
 
 DAY = date(2026, 12, 12)
 T0 = datetime(2026, 12, 12, 10, 0, tzinfo=UTC)
@@ -79,43 +78,28 @@ def test_gate_needs_the_watermark_strictly_past_the_cutoff():
     assert oracle.gate_open(ms + 1, cutoff)
 
 
-def test_retention_refuses_a_partition_trimmed_past_the_day_start():
+def test_retention_refuses_a_partition_whose_real_log_start_is_trimmed_past_the_day_start():
     day_start = datetime(2026, 12, 12, tzinfo=UTC)
-    first_seen = {
-        0: (0, datetime(2026, 12, 12, 10, 0, tzinfo=UTC)),
-        1: (40, datetime(2026, 12, 11, 23, 0, tzinfo=UTC)),
-        2: (40, datetime(2026, 12, 12, 0, 0, 1, tzinfo=UTC)),
+    begins = {0: 0, 1: 40, 2: 40, 3: 40, 4: 0}
+    first_times = {
+        0: datetime(2026, 12, 12, 10, 0, tzinfo=UTC),
+        1: datetime(2026, 12, 11, 23, 0, tzinfo=UTC),
+        2: datetime(2026, 12, 12, 0, 0, 1, tzinfo=UTC),
     }
-    assert oracle.retention_refused(first_seen, day_start) == [2]
+    assert oracle.retention_refused(begins, first_times, day_start) == [2, 3]
 
 
-class FlinkStub(BaseHTTPRequestHandler):
-    def do_GET(self):
-        routes = {
-            "/jobs/overview": {"jobs": [{"jid": "j1", "state": "RUNNING"}]},
-            "/jobs/j1": {"vertices": [{"id": "v0", "name": "source"}, {"id": "v1", "name": "win-agg-1m -> to-json-agg"}]},
-            "/jobs/j1/vertices/v1/watermarks": [
-                {"id": "0.currentInputWatermark", "value": "2000"},
-                {"id": "1.currentInputWatermark", "value": "900"},
-            ],
-        }
-        body = json.dumps(routes[self.path]).encode()
-        self.send_response(200)
-        self.end_headers()
-        self.wfile.write(body)
-
-    def log_message(self, *args):
-        pass
-
-
-def test_flink_watermark_is_the_minimum_over_the_window_vertex_subtasks():
-    server = HTTPServer(("127.0.0.1", 0), FlinkStub)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        assert oracle.flink_watermark(f"http://127.0.0.1:{server.server_port}") == 900
-    finally:
-        server.shutdown()
+def test_flink_watermark_is_the_minimum_over_the_window_vertex_subtasks_of_the_recorded_job(flink):
+    marks = [
+        {"id": "0.currentInputWatermark", "value": "2000"},
+        {"id": "1.currentInputWatermark", "value": "900"},
+    ]
+    assert oracle.flink_watermark(f"http://127.0.0.1:{flink(marks)}") == 900
     assert oracle.flink_watermark("http://127.0.0.1:1") is None
+
+
+def test_flink_watermark_is_none_while_the_window_vertex_reports_nothing(flink):
+    assert oracle.flink_watermark(f"http://127.0.0.1:{flink([])}") is None
 
 
 @pytest.fixture
@@ -198,3 +182,23 @@ def test_apply_is_one_transaction(db):
     db.rollback()
     assert db.execute("select count(*) as n from ops.recon_run").fetchone()["n"] == 0
     assert db.execute("select count(*) as n from serve.agg_1m").fetchone()["n"] == 0
+
+
+def test_recon_run_counts_equal_the_diff_kind_counts_the_dq_check_reads(db):
+    stream = keyed(
+        row(pid="BTC-USD", count=1), row(pid="SOL-USD", count=4), row(pid="XRP-USD", count=2, price="5"),
+        row(pid="DOGE-USD", count=2),
+    )
+    batch = keyed(
+        row(pid="BTC-USD", count=2), row(pid="SOL-USD", count=3), row(pid="XRP-USD", count=2, price="6"),
+        row(pid="ADA-USD", count=1), row(pid="ETH-USD", count=1),
+    )
+    apply_day(db, stream, batch)
+    kinds = sorted(d["kind"] for d in db.execute("select kind from ops.recon_diff").fetchall())
+    assert kinds == sorted(
+        ["stream_behind", "missing_in_stream", "missing_in_stream", "stream_ahead", "value_mismatch", "extra_in_stream"]
+    )
+    run = db.execute("select corrected, bugs from ops.recon_run").fetchone()
+    assert (run["corrected"], run["bugs"]) == (3, 3)
+    check = load_checks(ROOT / "dq" / "checks")["recon_counts"]
+    assert [r.violations for r in run_checks(db, {"recon_counts": check})] == [0]
