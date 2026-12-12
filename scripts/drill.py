@@ -8,14 +8,16 @@ from pathlib import Path
 
 import chaos
 import httpx
-from chaos import Report, Run, compose, kafka_cmd, psql_cmd, sh
+from chaos import CONFLICT_SQL, Report, Run, compose, kafka_cmd, psql_cmd, sh
 
 from obskit.flink import job_status, watermark_lag_s
+from streamagg.timing import ALLOWED_LATENESS_MS
 
-ALLOWED_LATENESS_S = 600
+ALLOWED_LATENESS_S = ALLOWED_LATENESS_MS / 1000
+EXPIRY_TIMEOUT_MS = 60000
+WINDOW_MS = 60000
 PENDING_STATES = {"Ongoing", "PrepareCommit", "PrepareAbort"}
 SINK_PREFIX = "streamagg"
-CONFLICT_SQL = "copy (select coalesce(sum(value), 0) from ops.metric where name = 'serve_version_conflict') to stdout with csv"
 WINDOWS_SQL = "copy (select count(*) from serve.agg_1m) to stdout with csv"
 
 
@@ -47,12 +49,22 @@ def epoch_bumped(before: dict[str, int], after: dict[str, int]) -> bool:
     return any(after[k] > v for k, v in before.items() if k in after)
 
 
-def txn_timeout_verdict(pending: list[str], report: Report, down_ms: int, timeout_ms: int) -> str:
+def expiry_case(timeout_ms: int, down_ms: int) -> bool:
+    if timeout_ms <= EXPIRY_TIMEOUT_MS and down_ms <= timeout_ms:
+        raise ValueError(f"down_ms={down_ms} cannot outlast timeout_ms={timeout_ms}, the drill would never show expiry")
+    return down_ms > timeout_ms
+
+
+def txn_timeout_verdict(pending: list[str], report: Report, down_ms: int, timeout_ms: int, covered_ms: tuple[float, float]) -> str:
     if not pending:
         return verdict("txn_timeout", False, "void, no pending transaction caught, repeat")
-    expired = down_ms >= timeout_ms
-    ok = not (report.duplicates or report.mismatched or report.extra) if expired else report.ok
-    return verdict("txn_timeout", ok, f"pending={pending} down_ms={down_ms} timeout_ms={timeout_ms} {report.summary()}")
+    lo, hi = covered_ms
+    lost = report.missing + report.short
+    outside = [k for k in lost if not lo < k[1].timestamp() * 1000 + WINDOW_MS <= hi]
+    expired = expiry_case(timeout_ms, down_ms)
+    ok = not (outside or report.duplicates or report.mismatched or report.extra) if expired else report.ok
+    case = "expiry" if expired else "no_expiry"
+    return verdict("txn_timeout", ok, f"case={case} pending={pending} down_ms={down_ms} timeout_ms={timeout_ms} lost_outside_pending_interval={len(outside)} {report.summary()}")
 
 
 def late_burst_verdict(hold_s: float, late_records: int, check_exit: int) -> str:
@@ -129,10 +141,14 @@ def zombie_taskmanager(client: httpx.Client, file: Path, pause_s: float = 90) ->
     return verdict("zombie_taskmanager", ok, f"epochs {before} -> {after} fenced_log_lines={fenced} {report.summary()}")
 
 
-def txn_timeout(client: httpx.Client, file: Path, timeout_ms: float = 60000, down_s: float = 5) -> str:
-    timeout_ms = int(timeout_ms)
+def txn_timeout(client: httpx.Client, file: Path, timeout_ms: float = 60000, down_s: float = 180) -> str:
+    timeout_ms, down_ms = int(timeout_ms), int(down_s * 1000)
+    expiry_case(timeout_ms, down_ms)
     trades, replay = start(client, file, {}, txn_timeout_ms=timeout_ms)
     new_checkpoint(client)
+    lo = watermark_ms(client)
+    new_checkpoint(client)
+    hi = watermark_ms(client)
     kill, restart = chaos.kill_cmds("taskmanager")
     sh(kill)
     pending = pending_transactions(sh(kafka_cmd("kafka-transactions.sh", "list")), "streamagg-agg1m")
@@ -140,7 +156,7 @@ def txn_timeout(client: httpx.Client, file: Path, timeout_ms: float = 60000, dow
     sh(restart)
     replay.wait()
     report, _ = chaos.settle(sh, trades)
-    return txn_timeout_verdict(pending, report, int(down_s * 1000), timeout_ms)
+    return txn_timeout_verdict(pending, report, down_ms, timeout_ms, (lo, hi))
 
 
 def late_burst(client: httpx.Client, file: Path, hold_s: float = 1200) -> str:

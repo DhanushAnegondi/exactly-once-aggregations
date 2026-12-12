@@ -22,3 +22,29 @@ KILLED drill ok = not (report.duplicates or report.mismatched or report.e
 KILLED drill report.ok and conflicts == 0
 KILLED drill if not pending:
 killed 21 survived 2
+
+fix round (tests/unit/test_chaos.py, 45 tests, mutate.py on a temp copy, baseline green)
+KILLED chaos or any(spark.values()) removed
+KILLED chaos or any(spark.values()) -> or not any(spark.values())
+KILLED chaos or done < args.n removed
+KILLED chaos done < args.n -> done > args.n
+KILLED chaos or replay.returncode removed
+KILLED chaos or replay.returncode -> or not replay.returncode
+KILLED chaos or not windows removed (empty-oracle check)
+KILLED chaos or not windows -> or windows
+KILLED chaos or conflicts != 0 removed
+KILLED chaos conflicts != 0 -> conflicts == 0
+KILLED chaos int(not report.ok or ... removed
+KILLED chaos reset rm -rf target replaced by docker volume rm + rm -rf /var/lib/x
+KILLED drill down_ms > timeout_ms -> >=
+KILLED drill expiry guard down_ms <= timeout_ms -> <
+KILLED drill expiry guard timeout_ms <= EXPIRY_TIMEOUT_MS -> True
+KILLED drill window end lo < -> lo <=
+KILLED drill window end <= hi -> < hi
+KILLED drill lost = missing + short -> missing only
+KILLED drill lost = missing + short -> short only
+KILLED drill expired verdict ignores duplicates/mismatched/extra
+KILLED drill non-expiry verdict else report.ok -> outside-only check
+KILLED drill if not pending -> if False
+KILLED drill txn_timeout default down_s 180 -> 5
+killed 23 survived 0

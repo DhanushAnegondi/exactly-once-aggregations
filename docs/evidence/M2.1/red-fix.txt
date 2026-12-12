@@ -1,0 +1,29 @@
+E       TypeError: txn_timeout_verdict() takes 4 positional arguments but 5 were given
+E       TypeError: txn_timeout_verdict() takes 4 positional arguments but 5 were given
+E       TypeError: txn_timeout_verdict() takes 4 positional arguments but 5 were given
+E       AttributeError: module 'drill' has no attribute 'expiry_case'
+E       assert 5 == 180
+E        +  where 5 = <Parameter "down_s: float = 5">.default
+E       assert 'windows=3' in "python oracle until=2026-12-12T10:02:00+00:00 duplicates=0 short=0 missing=0 mismatched=0 extra=0\nspark oracle exits {'2026-12-12': 0}\n"
+E        +  where "python oracle until=2026-12-12T10:02:00+00:00 duplicates=0 short=0 missing=0 mismatched=0 extra=0\nspark oracle exits {'2026-12-12': 0}\n" = CaptureResult(out="python oracle until=2026-12-12T10:02:00+00:00 duplicates=0 short=0 missing=0 mismatched=0 extra=0\nspark oracle exits {'2026-12-12': 0}\n", err='').out
+E        +    where CaptureResult(out="python oracle until=2026-12-12T10:02:00+00:00 duplicates=0 short=0 missing=0 mismatched=0 extra=0\nspark oracle exits {'2026-12-12': 0}\n", err='') = readouterr()
+E        +      where readouterr = <_pytest.capture.CaptureFixture object at 0x7dde10241ac0>.readouterr
+E       AssertionError: assert 0 == 1
+E        +  where 0 = <function finish at 0x7dde102f3e20>(<test_chaos.FakeRun object at 0x7dde10241ee0>, [Trade(product_id='BTC-USD', trade_id=1, price=Decimal('100'), size=Decimal('2'), time=datetime.datetime(2026, 12, 12,...ime.timezone.utc), received_at=datetime.datetime(2026, 12, 12, 10, 0, 10, tzinfo=datetime.timezone.utc), src='replay')])
+E        +    where <function finish at 0x7dde102f3e20> = chaos.finish
+E        +    and   <test_chaos.FakeRun object at 0x7dde10241ee0> = serve_run('')
+E       AssertionError: assert 0 == 1
+E        +  where 0 = <function finish at 0x7dde102f3e20>(<test_chaos.FakeRun object at 0x7dde10241400>, [Trade(product_id='BTC-USD', trade_id=1, price=Decimal('100'), size=Decimal('2'), time=datetime.datetime(2026, 12, 12,...time.timezone.utc), received_at=datetime.datetime(2026, 12, 12, 10, 2, 5, tzinfo=datetime.timezone.utc), src='replay')])
+E        +    where <function finish at 0x7dde102f3e20> = chaos.finish
+E        +    and   <test_chaos.FakeRun object at 0x7dde10241400> = serve_run(conflicts='3\n')
+E       IndexError: list index out of range
+FAILED tests/unit/test_chaos.py::test_txn_timeout_is_void_when_no_pending_transaction_was_caught
+FAILED tests/unit/test_chaos.py::test_txn_timeout_after_expiry_may_lose_only_windows_closed_in_the_pending_interval
+FAILED tests/unit/test_chaos.py::test_txn_timeout_not_exceeded_must_lose_nothing
+FAILED tests/unit/test_chaos.py::test_expiry_case_is_refused_when_the_pause_is_not_longer_than_the_sixty_second_timeout
+FAILED tests/unit/test_chaos.py::test_txn_timeout_pauses_three_minutes_by_default
+FAILED tests/unit/test_chaos.py::test_finish_passes_a_run_whose_closed_windows_match_the_oracle_and_ignores_the_open_window
+FAILED tests/unit/test_chaos.py::test_finish_fails_when_the_oracle_has_no_closed_window_even_though_serve_is_empty_too
+FAILED tests/unit/test_chaos.py::test_finish_fails_on_a_version_conflict_that_the_upsert_absorbed
+FAILED tests/unit/test_chaos.py::test_drill_targets_a_standby_taskmanager_that_only_starts_under_the_drill_profile
+9 failed, 36 passed in 0.27s

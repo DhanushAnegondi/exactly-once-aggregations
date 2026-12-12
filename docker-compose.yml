@@ -110,6 +110,14 @@ services:
       timeout: 5s
       retries: 12
 
+  taskmanager-standby:
+    <<: *flink
+    profiles: [drill]
+    command: taskmanager
+    mem_limit: 2500m
+    depends_on:
+      jobmanager: {condition: service_healthy}
+
   postgres:
     image: postgres:17.12
     ports: ["127.0.0.1:${PG_PORT:-5432}:5432"]

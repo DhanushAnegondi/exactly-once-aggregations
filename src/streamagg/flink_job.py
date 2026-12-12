@@ -15,6 +15,7 @@ from pyflink.datastream.connectors.kafka import (
 from pyflink.datastream.functions import ProcessWindowFunction
 from pyflink.datastream.window import TimeWindow, TumblingEventTimeWindows
 
+from streamagg.timing import ALLOWED_LATENESS_MS, WATERMARK_BOUND_S
 from streamagg.trade import (
     Agg,
     Trade,
@@ -26,7 +27,6 @@ from streamagg.trade import (
     timestamp_ms,
 )
 
-ALLOWED_LATENESS_MS = 600_000
 LATE = OutputTag("late-trades", Types.PICKLED_BYTE_ARRAY())
 
 
@@ -76,7 +76,7 @@ def main(prefix: str) -> None:
         .set_property("isolation.level", "read_committed")
         .build()
     )
-    watermarks = WatermarkStrategy.for_bounded_out_of_orderness(Duration.of_seconds(2)).with_idleness(
+    watermarks = WatermarkStrategy.for_bounded_out_of_orderness(Duration.of_seconds(WATERMARK_BOUND_S)).with_idleness(
         Duration.of_seconds(10)
     )
     aggs = (

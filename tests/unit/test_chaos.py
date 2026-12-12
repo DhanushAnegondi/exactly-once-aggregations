@@ -1,8 +1,13 @@
+import argparse
+import gzip
+import inspect
 import json
+import re
 import sys
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -13,7 +18,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import chaos
 import drill
 
-from streamagg.trade import Agg, Trade
+from streamagg.trade import Agg, Trade, serialize_trade
 
 KEY_BTC_10 = ("BTC-USD", datetime(2026, 12, 12, 10, 0, tzinfo=UTC))
 KEY_BTC_11 = ("BTC-USD", datetime(2026, 12, 12, 10, 1, tzinfo=UTC))
@@ -207,24 +212,15 @@ def test_kill_schedule_is_deterministic_per_seed_and_rotates_targets():
     assert len({k.delay_s for k in first}) > 1
 
 
-def test_commands_name_the_service_and_the_file_inside_the_container():
-    assert chaos.kill_cmds("taskmanager") == (
-        ["docker", "compose", "kill", "taskmanager"],
-        ["docker", "compose", "start", "taskmanager"],
-    )
-    assert chaos.kill_cmds("serve")[1] == ["docker", "compose", "--profile", "app", "start", "serve"]
-    assert chaos.replay_cmd(ROOT / "data/capture/a.jsonl.gz", {"DOGE-USD": 1200}) == [
-        "docker", "compose", "--profile", "app", "run", "--rm", "--no-deps", "ingest",
-        "streamagg-ingest", "replay", "--file", "/app/data/capture/a.jsonl.gz", "--hold", "DOGE-USD=1200",
-    ]
-    cutoff = datetime(2026, 12, 12, 10, 11, tzinfo=UTC)
-    assert chaos.spark_cmd("2026-12-12", cutoff, apply=True) == [
-        "docker", "compose", "--profile", "batch", "run", "--rm", "spark",
-        "/opt/streamagg/src/streamagg/spark_oracle.py", "--day", "2026-12-12",
-        "--cutoff", "2026-12-12T10:11:00+00:00", "--apply",
-    ]
-    assert chaos.job_cmd(5000, 60000) == ["make", "job", "CHECKPOINT_INTERVAL_MS=5000", "SINK_TXN_TIMEOUT_MS=60000"]
+def test_replay_runs_the_capture_from_its_path_inside_the_container_with_one_hold_flag_per_product():
+    cmd = chaos.replay_cmd(ROOT / "data/capture/a.jsonl.gz", {"DOGE-USD": 1200, "LTC-USD": 30})
+    assert cmd[cmd.index("--file") + 1] == "/app/data/capture/a.jsonl.gz"
+    assert [cmd[i + 1] for i, a in enumerate(cmd) if a == "--hold"] == ["DOGE-USD=1200", "LTC-USD=30"]
+
+
+def test_job_command_passes_only_the_settings_that_were_given():
     assert chaos.job_cmd() == ["make", "job"]
+    assert chaos.job_cmd(txn_timeout_ms=60000) == ["make", "job", "SINK_TXN_TIMEOUT_MS=60000"]
 
 
 def test_replay_refuses_a_capture_outside_the_data_directory():
@@ -238,8 +234,12 @@ def test_reset_stops_the_apps_before_touching_topics_and_starts_the_job_then_ser
     order = [run.index(n) for n in ("stop ingest serve watch", "--delete", "make topics", "truncate", "make job", "up -d serve")]
     assert order == sorted(order)
     assert run.index("CHECKPOINT_INTERVAL_MS=10000") == run.index("make job")
-    forbidden = ("down", "volume", "rm", "kill", "pause", "restart")
-    assert not [c for c in run.cmds if any(f in c for f in forbidden)]
+    joined = [" ".join(c) for c in run.cmds]
+    for destructive in ("down", "volume", "kill", "pause", "compose restart", "compose rm"):
+        assert not [c for c in joined if destructive in c], destructive
+    for c in joined:
+        if "rm -rf" in c:
+            assert all(path.startswith("/flink/") for path in c.split("rm -rf")[1].split()), c
 
 
 def test_reset_cancels_the_running_job_through_rest():
@@ -317,24 +317,60 @@ def test_verdict_line_is_one_line_with_status_name_and_evidence():
     assert drill.verdict("late_burst", False, "late=0") == "FAIL late_burst: late=0"
 
 
+def ms(hour, minute, second=0):
+    return datetime(2026, 12, 12, hour, minute, second, tzinfo=UTC).timestamp() * 1000
+
+
+COVERED = (ms(10, 0), ms(10, 1))
+KEY_BTC_9 = ("BTC-USD", datetime(2026, 12, 12, 9, 59, tzinfo=UTC))
+CLEAN = chaos.Report([], [], [], [], [])
+
+
+def timeout_verdict(report, down_ms, timeout_ms, pending=("streamagg-agg1m-0-12",)):
+    return drill.txn_timeout_verdict(list(pending), report, down_ms, timeout_ms, COVERED)
+
+
 def test_txn_timeout_is_void_when_no_pending_transaction_was_caught():
-    clean = chaos.Report([], [], [], [], [])
-    assert drill.txn_timeout_verdict([], clean, down_ms=5000, timeout_ms=60000).startswith("FAIL txn_timeout: void")
-    caught = drill.txn_timeout_verdict(["streamagg-agg1m-0-12"], clean, down_ms=5000, timeout_ms=60000)
+    assert timeout_verdict(CLEAN, 180000, 60000, pending=()).startswith("FAIL txn_timeout: void")
+    caught = timeout_verdict(CLEAN, 180000, 60000)
     assert caught.startswith("PASS txn_timeout")
     assert "streamagg-agg1m-0-12" in caught
 
 
-def test_txn_timeout_inside_the_timeout_must_lose_nothing_and_past_it_may_miss_only_pending_windows():
-    missing = chaos.Report([], [], [KEY_BTC_10], [], [])
-    assert drill.txn_timeout_verdict(["t"], missing, down_ms=5000, timeout_ms=60000).startswith("FAIL")
-    assert drill.txn_timeout_verdict(["t"], missing, down_ms=180000, timeout_ms=60000).startswith("PASS")
+def test_txn_timeout_after_expiry_may_lose_only_windows_closed_in_the_pending_interval():
+    in_interval, outside = KEY_BTC_10, KEY_BTC_11
+    assert "case=expiry" in timeout_verdict(CLEAN, 180000, 60000)
+    assert timeout_verdict(chaos.Report([], [], [in_interval], [], []), 180000, 60000).startswith("PASS")
+    assert timeout_verdict(chaos.Report([], [in_interval], [], [], []), 180000, 60000).startswith("PASS")
+    assert timeout_verdict(chaos.Report([], [], [outside], [], []), 180000, 60000).startswith("FAIL")
+    assert timeout_verdict(chaos.Report([], [outside], [], [], []), 180000, 60000).startswith("FAIL")
+    assert timeout_verdict(chaos.Report([], [], [KEY_BTC_9], [], []), 180000, 60000).startswith("FAIL")
     for bad in (
-        chaos.Report([KEY_BTC_10], [], [], [], []),
-        chaos.Report([], [], [], [KEY_BTC_10], []),
-        chaos.Report([], [], [], [], [KEY_BTC_10]),
+        chaos.Report([in_interval], [], [], [], []),
+        chaos.Report([], [], [], [in_interval], []),
+        chaos.Report([], [], [], [], [in_interval]),
     ):
-        assert drill.txn_timeout_verdict(["t"], bad, down_ms=180000, timeout_ms=60000).startswith("FAIL")
+        assert timeout_verdict(bad, 180000, 60000).startswith("FAIL")
+
+
+def test_txn_timeout_not_exceeded_must_lose_nothing():
+    assert "case=no_expiry" in timeout_verdict(CLEAN, 180000, 900000)
+    assert timeout_verdict(CLEAN, 180000, 900000).startswith("PASS")
+    for lossy in (chaos.Report([], [], [KEY_BTC_10], [], []), chaos.Report([], [KEY_BTC_10], [], [], [])):
+        assert timeout_verdict(lossy, 180000, 900000).startswith("FAIL")
+        assert timeout_verdict(lossy, 900000, 900000).startswith("FAIL")
+
+
+def test_expiry_case_is_refused_when_the_pause_is_not_longer_than_the_sixty_second_timeout():
+    assert drill.expiry_case(timeout_ms=60000, down_ms=180000) is True
+    assert drill.expiry_case(timeout_ms=900000, down_ms=180000) is False
+    for down_ms in (5000, 60000):
+        with pytest.raises(ValueError):
+            drill.expiry_case(timeout_ms=60000, down_ms=down_ms)
+
+
+def test_txn_timeout_pauses_three_minutes_by_default():
+    assert inspect.signature(drill.txn_timeout).parameters["down_s"].default == 180
 
 
 def test_late_burst_hold_past_lateness_must_reach_trades_late_and_be_corrected():
@@ -354,3 +390,124 @@ def test_savepoint_path_is_read_from_the_stop_output_and_conflicts_must_be_zero(
     assert drill.verdict_clean("savepoint_redeploy", clean, conflicts=0).startswith("PASS")
     assert drill.verdict_clean("savepoint_redeploy", clean, conflicts=2).startswith("FAIL")
     assert drill.verdict_clean("savepoint_redeploy", chaos.Report([KEY_BTC_10], [], [], [], []), conflicts=0).startswith("FAIL")
+
+
+SERVE_CSV = (
+    "BTC-USD,2026-12-12 10:00:00,3,6,580,100,110,90,90,1,3\n"
+    "BTC-USD,2026-12-12 10:01:00,1,1,50,50,50,50,50,4,4\n"
+    "ETH-USD,2026-12-12 10:00:00,1,5,50,10,10,10,10,7,7\n"
+)
+CAPTURE = [*TRADES, trade("BTC-USD", 5, "60", "1", 5, minute=2)]
+
+
+def serve_run(serve_csv=SERVE_CSV, conflicts="0\n"):
+    return FakeRun({"open_price, high_price": serve_csv, "serve_version_conflict": conflicts})
+
+
+@pytest.fixture
+def drained(monkeypatch):
+    monkeypatch.setattr(chaos, "wait_drained", lambda run: None)
+
+
+@pytest.fixture
+def spark(monkeypatch):
+    seen = SimpleNamespace(calls=[], codes={})
+
+    def fake(cmd, **kwargs):
+        seen.calls.append(cmd)
+        return SimpleNamespace(returncode=seen.codes.get(cmd[cmd.index("--day") + 1], 0))
+
+    monkeypatch.setattr(chaos.subprocess, "run", fake)
+    return seen
+
+
+def test_finish_passes_a_run_whose_closed_windows_match_the_oracle_and_ignores_the_open_window(drained, spark, capsys):
+    open_window = "BTC-USD,2026-12-12 10:02:00,1,1,60,60,60,60,60,5,5\n"
+    assert chaos.finish(serve_run(SERVE_CSV + open_window), CAPTURE) == 0
+    assert len(spark.calls) == 1 and "2026-12-12" in spark.calls[0]
+    assert "windows=3" in capsys.readouterr().out
+
+
+def test_finish_fails_when_the_oracle_has_no_closed_window_even_though_serve_is_empty_too(drained, spark, capsys):
+    assert chaos.finish(serve_run(""), TRADES) == 1
+    assert "windows=0" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "serve_csv",
+    [
+        SERVE_CSV.replace("BTC-USD,2026-12-12 10:00:00,3,6,580", "BTC-USD,2026-12-12 10:00:00,4,7,680"),
+        SERVE_CSV.replace("BTC-USD,2026-12-12 10:00:00,3,6,580,100,110,90,90,1,3\n", ""),
+        SERVE_CSV + "SOL-USD,2026-12-12 10:00:00,1,1,5,5,5,5,5,9,9\n",
+    ],
+    ids=["duplicate", "missing", "extra"],
+)
+def test_finish_fails_on_any_difference_from_the_oracle(drained, spark, serve_csv):
+    assert chaos.finish(serve_run(serve_csv), CAPTURE) == 1
+
+
+def test_finish_fails_on_a_version_conflict_that_the_upsert_absorbed(drained, spark):
+    assert chaos.finish(serve_run(conflicts="3\n"), CAPTURE) == 1
+
+
+def test_finish_fails_when_a_spark_oracle_day_exits_non_zero_and_skips_spark_on_request(drained, spark):
+    spark.codes["2026-12-12"] = 2
+    assert chaos.finish(serve_run(), CAPTURE) == 1
+    spark.calls.clear()
+    assert chaos.finish(serve_run(), CAPTURE, with_spark=False) == 0
+    assert spark.calls == []
+
+
+def test_spark_oracle_runs_once_per_day_with_the_cutoff_ten_minutes_after_the_window_bound(spark):
+    first = Trade("BTC-USD", 1, Decimal(1), Decimal(1), datetime(2026, 12, 12, 23, 50, tzinfo=UTC), datetime(2026, 12, 12, 23, 50, tzinfo=UTC), "replay")
+    spark.codes["2026-12-13"] = 3
+    exits = chaos.spark_exits([first], datetime(2026, 12, 13, 0, 30, tzinfo=UTC))
+    assert exits == {"2026-12-12": 0, "2026-12-13": 3}
+    assert all("2026-12-13T00:40:00+00:00" in call for call in spark.calls)
+
+
+class FakeReplay:
+    def __init__(self, returncode=0, finished=False):
+        self.returncode, self.finished = returncode, finished
+
+    def poll(self):
+        return self.returncode if self.finished else None
+
+    def wait(self):
+        return self.returncode
+
+
+@pytest.fixture
+def chaos_cli(monkeypatch, tmp_path, drained, spark):
+    capture = tmp_path / "cap.jsonl.gz"
+    with gzip.open(capture, "wt") as f:
+        f.writelines(serialize_trade(t) + "\n" for t in CAPTURE)
+    args = argparse.Namespace(file=capture, n=2, seed=1, min_gap=0.0, max_gap=0.0, log=tmp_path / "kills.jsonl")
+
+    def launch(replay=None, run=None):
+        monkeypatch.setattr(chaos, "sh", run or serve_run())
+        client = flink()
+        monkeypatch.setattr(chaos.httpx, "Client", lambda **kwargs: client)
+        monkeypatch.setattr(chaos, "start_replay", lambda file, holds: replay or FakeReplay())
+        return chaos.cmd_chaos(args)
+
+    return launch
+
+
+def test_chaos_command_passes_when_every_kill_ran_the_replay_exited_zero_and_the_oracle_matches(chaos_cli, capsys):
+    assert chaos_cli() == 0
+    assert "kills done=2 of 2" in capsys.readouterr().out
+
+
+def test_chaos_command_fails_when_the_replay_ends_before_all_kills_ran(chaos_cli):
+    assert chaos_cli(replay=FakeReplay(finished=True)) == 1
+
+
+def test_chaos_command_fails_when_the_replay_exits_non_zero(chaos_cli):
+    assert chaos_cli(replay=FakeReplay(returncode=3)) != 0
+
+
+def test_drill_targets_a_standby_taskmanager_that_only_starts_under_the_drill_profile():
+    block = (ROOT / "docker-compose.yml").read_text().split("\n  taskmanager-standby:\n")[1].split("\n\n")[0]
+    assert re.search(r"^    profiles: \[drill\]$", block, re.MULTILINE)
+    assert re.search(r"^    command: taskmanager$", block, re.MULTILINE)

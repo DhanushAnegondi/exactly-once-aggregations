@@ -18,6 +18,7 @@ from typing import NamedTuple
 import httpx
 
 from obskit.flink import job_status
+from streamagg.timing import WATERMARK_BOUND_S
 from streamagg.trade import Agg, Trade, fold, parse_trade, serialize_trade
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +29,7 @@ KAFKA_BIN = "/opt/kafka/bin/"
 BOOTSTRAP = "kafka:19092"
 TERMINAL = {"CANCELED", "FINISHED", "FAILED"}
 SETTLE = timedelta(minutes=10)
-WATERMARK_BOUND = timedelta(seconds=2)
+WATERMARK_BOUND = timedelta(seconds=WATERMARK_BOUND_S)
 RESET_SQL = (
     "truncate serve.agg_1m, ops.metric, ops.alert, ops.recon_diff, ops.recon_run restart identity;"
     " update ops.consumer_offset set next_offset = 0"
@@ -42,6 +43,7 @@ LATENCY_SQL = (
     "copy (select extract(epoch from first_seen_at), extract(epoch from window_start)"
     " from serve.agg_1m where source = 'stream') to stdout with csv"
 )
+CONFLICT_SQL = "copy (select coalesce(sum(value), 0) from ops.metric where name = 'serve_version_conflict') to stdout with csv"
 PROGRESS_SQL = (
     "copy (select count(*), coalesce(sum(trade_count), 0), coalesce(max(updated_at)::text, '')"
     " from serve.agg_1m) to stdout with csv"
@@ -298,13 +300,17 @@ def settle(run: Run, trades: list[Trade]) -> tuple[Report, datetime]:
 
 def finish(run: Run, trades: list[Trade], with_spark: bool = True) -> int:
     report, until = settle(run, trades)
-    print(f"python oracle until={until.isoformat()} {report.summary()}")
+    windows = len(oracle_from_trades(trades, until))
+    conflicts = float(run(psql_cmd(CONFLICT_SQL)))
+    print(f"python oracle until={until.isoformat()} windows={windows} serve_version_conflict={conflicts:g} {report.summary()}")
+    if not windows:
+        print("FAIL: the oracle has 0 windows, so a zero-difference report proves nothing")
     for name in ("duplicates", "short", "missing", "mismatched", "extra"):
         for product, start in getattr(report, name)[:5]:
             print(f"  {name} {product} {start.isoformat()}")
     spark = spark_exits(trades, until) if with_spark else {}
     print(f"spark oracle exits {spark}")
-    return int(not report.ok or any(spark.values()))
+    return int(not report.ok or not windows or conflicts != 0 or any(spark.values()))
 
 
 def slice_trades(trades: list[Trade], minutes: float) -> list[Trade]:
