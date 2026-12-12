@@ -1,0 +1,178 @@
+name: streamagg
+
+x-flink: &flink
+  image: streamagg/flink:2.3.1
+  build: docker/flink
+  volumes:
+    - flink-state:/flink
+    - ./src:/opt/streamagg/src:ro
+    - ./scripts:/opt/streamagg/scripts:ro
+  environment:
+    FLINK_PROPERTIES: |
+      jobmanager.rpc.address: jobmanager
+      jobmanager.memory.process.size: 1024m
+      taskmanager.memory.process.size: 2048m
+      taskmanager.numberOfTaskSlots: 2
+      state.backend.type: rocksdb
+      execution.checkpointing.incremental: true
+      execution.checkpointing.dir: file:///flink/checkpoints
+      execution.checkpointing.savepoint-dir: file:///flink/savepoints
+      execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
+      execution.checkpointing.num-retained: 2
+      pipeline.max-parallelism: 128
+
+x-app: &app
+  image: streamagg/app
+  build:
+    context: .
+    dockerfile: docker/app/Dockerfile
+  profiles: [app]
+  mem_limit: 256m
+  environment:
+    KAFKA_BOOTSTRAP: kafka:19092
+    PG_DSN: postgresql://streamagg@postgres:5432/streamagg
+    PGPASSWORD: ${PGPASSWORD}
+    FLINK_REST_URL: http://jobmanager:8081
+  depends_on:
+    kafka: {condition: service_healthy}
+    postgres: {condition: service_healthy}
+
+services:
+  kafka:
+    image: apache/kafka:4.4.0
+    ports: ["9092:9092"]
+    mem_limit: 1g
+    volumes: [kafka-data:/var/lib/kafka/data]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_HEAP_OPTS: -Xmx512m -Xms512m
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:19092"]
+      interval: 10s
+      timeout: 20s
+      retries: 12
+      start_period: 20s
+
+  topics:
+    image: apache/kafka:4.4.0
+    profiles: [init]
+    depends_on:
+      kafka: {condition: service_healthy}
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        for spec in trades:6 trades_late:1 agg_1m:1; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic $${spec%%:*} --partitions $${spec##*:} --replication-factor 1 --config retention.ms=604800000 --config cleanup.policy=delete
+        done
+
+  jobmanager:
+    <<: *flink
+    command: jobmanager
+    ports: ["8081:8081"]
+    mem_limit: 1200m
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/overview')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  taskmanager:
+    <<: *flink
+    command: taskmanager
+    mem_limit: 2500m
+    depends_on:
+      jobmanager: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import json, sys, urllib.request; sys.exit(not json.load(urllib.request.urlopen('http://jobmanager:8081/taskmanagers'))['taskmanagers'])"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  postgres:
+    image: postgres:17.12
+    ports: ["${PG_PORT:-5432}:5432"]
+    mem_limit: 512m
+    command: ["postgres", "-c", "shared_buffers=128MB"]
+    environment:
+      POSTGRES_USER: streamagg
+      POSTGRES_DB: streamagg
+      POSTGRES_PASSWORD: ${PGPASSWORD:?set PGPASSWORD in .env}
+    volumes: [pg-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "streamagg", "-d", "streamagg"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  migrate:
+    image: postgres:17.12
+    profiles: [init]
+    depends_on:
+      postgres: {condition: service_healthy}
+    volumes: [./sql:/sql:ro]
+    environment:
+      PGHOST: postgres
+      PGUSER: streamagg
+      PGDATABASE: streamagg
+      PGPASSWORD: ${PGPASSWORD}
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        shopt -s nullglob
+        psql -v ON_ERROR_STOP=1 -c "create table if not exists public.schema_migration (name text primary key)"
+        for f in /sql/*.sql; do
+          n=$$(basename $$f)
+          [ "$$(psql -Atc "select count(*) from public.schema_migration where name = '$$n'")" = 0 ] || continue
+          psql -v ON_ERROR_STOP=1 -1 -f $$f -c "insert into public.schema_migration (name) values ('$$n')"
+        done
+
+  ingest:
+    <<: *app
+    command: ["streamagg-ingest", "live"]
+    volumes: ["./data:/app/data"]
+
+  serve:
+    <<: *app
+    command: ["streamagg-serve"]
+
+  watch:
+    <<: *app
+    command: ["obskit", "watch"]
+
+  spark:
+    image: spark:4.0.5-scala2.13-java17-python3-ubuntu
+    profiles: [batch]
+    mem_limit: 3g
+    volumes: ["./src:/opt/streamagg/src:ro"]
+    environment:
+      KAFKA_BOOTSTRAP: kafka:19092
+      PG_DSN: postgresql://streamagg@postgres:5432/streamagg
+      PGPASSWORD: ${PGPASSWORD}
+    entrypoint:
+      - /opt/spark/bin/spark-submit
+      - --packages
+      - org.apache.spark:spark-sql-kafka-0-10_2.13:4.0.5
+      - --conf
+      - spark.jars.ivy=/tmp/ivy
+      - --master
+      - local[4]
+      - --driver-memory
+      - 2g
+
+volumes:
+  kafka-data:
+  flink-state:
+  pg-data:
