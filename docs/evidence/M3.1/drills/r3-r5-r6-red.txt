@@ -1,0 +1,102 @@
+.F.FFFF.F.F                                                              [100%]
+=================================== FAILURES ===================================
+__ test_old_taskmanager_log_is_read_only_from_the_taskmanager_since_the_pause __
+
+    def test_old_taskmanager_log_is_read_only_from_the_taskmanager_since_the_pause():
+        seen = []
+        log = "x ProducerFencedException\ny\nz ProducerFencedException\n"
+>       assert drill.old_tm_log(lambda cmd: seen.append(cmd) or log, "2026-12-12T14:30:00+00:00") == log
+               ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'drill' has no attribute 'old_tm_log'
+
+tests/unit/test_chaos.py:591: AttributeError
+_ test_zombie_taskmanager_fails_when_the_old_taskmanager_shows_neither_fencing_nor_self_cancel _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x797253a97620>
+
+    def test_zombie_taskmanager_fails_when_the_old_taskmanager_shows_neither_fencing_nor_self_cancel(monkeypatch):
+        line = zombie_line(monkeypatch, "")
+>       assert line.startswith("FAIL zombie_taskmanager:")
+E       assert False
+E        +  where False = <built-in method startswith of str object at 0x797253aa1bd0>('FAIL zombie_taskmanager:')
+E        +    where <built-in method startswith of str object at 0x797253aa1bd0> = "PASS zombie_taskmanager: epochs {'streamagg-agg1m-0-12': 3} -> {'streamagg-agg1m-0-12': 4} fenced_log_lines=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0".startswith
+
+tests/unit/test_chaos.py:760: AssertionError
+_ test_zombie_taskmanager_heartbeat_timeout_without_task_cancellation_is_not_a_self_cancel _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x797253a96ae0>
+
+    def test_zombie_taskmanager_heartbeat_timeout_without_task_cancellation_is_not_a_self_cancel(monkeypatch):
+>       assert zombie_line(monkeypatch, HEARTBEAT_ONLY_LOG).startswith("FAIL zombie_taskmanager:")
+E       assert False
+E        +  where False = <built-in method startswith of str object at 0x797253aa30f0>('FAIL zombie_taskmanager:')
+E        +    where <built-in method startswith of str object at 0x797253aa30f0> = "PASS zombie_taskmanager: epochs {'streamagg-agg1m-0-12': 3} -> {'streamagg-agg1m-0-12': 4} fenced_log_lines=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0".startswith
+E        +      where "PASS zombie_taskmanager: epochs {'streamagg-agg1m-0-12': 3} -> {'streamagg-agg1m-0-12': 4} fenced_log_lines=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0" = zombie_line(<_pytest.monkeypatch.MonkeyPatch object at 0x797253a96ae0>, 'taskmanager-1  | 2026-12-12 17:04:24,817 INFO  org.apache.flink.runtime.taskexecutor.TaskExecutor           [] - The heartbeat of JobManager with id ceec2e70717ab5c7b40ff3f41542de14 timed out.\n')
+
+tests/unit/test_chaos.py:765: AssertionError
+_ test_zombie_taskmanager_passes_on_self_cancel_after_jobmanager_heartbeat_timeout_and_names_it _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x797253ad2990>
+
+    def test_zombie_taskmanager_passes_on_self_cancel_after_jobmanager_heartbeat_timeout_and_names_it(monkeypatch):
+        line = zombie_line(monkeypatch, SELF_CANCEL_LOG)
+        assert line.startswith("PASS zombie_taskmanager:")
+>       assert "zombie_silenced_by=self_cancel" in line
+E       assert 'zombie_silenced_by=self_cancel' in "PASS zombie_taskmanager: epochs {'streamagg-agg1m-0-12': 3} -> {'streamagg-agg1m-0-12': 4} fenced_log_lines=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0"
+
+tests/unit/test_chaos.py:771: AssertionError
+_______ test_zombie_taskmanager_passes_on_producer_fencing_and_names_it ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x797253c2d5e0>
+
+    def test_zombie_taskmanager_passes_on_producer_fencing_and_names_it(monkeypatch):
+        line = zombie_line(monkeypatch, FENCED_LOG)
+        assert line.startswith("PASS zombie_taskmanager:")
+>       assert "zombie_silenced_by=fenced" in line
+E       assert 'zombie_silenced_by=fenced' in "PASS zombie_taskmanager: epochs {'streamagg-agg1m-0-12': 3} -> {'streamagg-agg1m-0-12': 4} fenced_log_lines=1 duplicates=0 short=0 missing=0 mismatched=0 extra=0"
+
+tests/unit/test_chaos.py:777: AssertionError
+_ test_late_burst_fails_when_the_spark_apply_exits_non_zero_even_if_the_next_check_passes _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x797253a96b70>
+
+    def test_late_burst_fails_when_the_spark_apply_exits_non_zero_even_if_the_next_check_passes(monkeypatch):
+        line = late_burst_line(monkeypatch, apply_exit=1)
+>       assert line.startswith("FAIL late_burst:")
+E       AssertionError: assert False
+E        +  where False = <built-in method startswith of str object at 0x797253ba6db0>('FAIL late_burst:')
+E        +    where <built-in method startswith of str object at 0x797253ba6db0> = 'PASS late_burst: hold_s=1200 trades_late=6 oracle_check_exit=0'.startswith
+
+tests/unit/test_chaos.py:796: AssertionError
+_ test_t5_settled_waits_for_a_completed_checkpoint_after_the_restore_before_a_stop_may_run _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x797253a95760>
+
+    def test_t5_settled_waits_for_a_completed_checkpoint_after_the_restore_before_a_stop_may_run(monkeypatch):
+        t5 = load_t5_variants()
+        calls = []
+    
+        def handler(request):
+            if request.url.path == "/jobs/overview":
+                return httpx.Response(200, json={"jobs": [{"jid": "new", "name": "agg", "state": "RUNNING", "start-time": 2}]})
+            calls.append(request.url.path)
+            completed = {"id": 396} if len(calls) >= 3 else None
+            return httpx.Response(200, json={"latest": {"restored": {"id": 395, "external_path": "file:/sp"}, "completed": completed}})
+    
+        monkeypatch.setattr(t5.time, "sleep", lambda s: None)
+        client = httpx.Client(base_url="http://flink", transport=httpx.MockTransport(handler))
+        assert t5.settled(client, "old") == ("new", "RUNNING")
+>       assert len(calls) >= 3
+E       AssertionError: assert 2 >= 3
+E        +  where 2 = len(['/jobs/new/checkpoints', '/jobs/new/checkpoints'])
+
+tests/unit/test_chaos.py:826: AssertionError
+=========================== short test summary info ============================
+FAILED tests/unit/test_chaos.py::test_old_taskmanager_log_is_read_only_from_the_taskmanager_since_the_pause
+FAILED tests/unit/test_chaos.py::test_zombie_taskmanager_fails_when_the_old_taskmanager_shows_neither_fencing_nor_self_cancel
+FAILED tests/unit/test_chaos.py::test_zombie_taskmanager_heartbeat_timeout_without_task_cancellation_is_not_a_self_cancel
+FAILED tests/unit/test_chaos.py::test_zombie_taskmanager_passes_on_self_cancel_after_jobmanager_heartbeat_timeout_and_names_it
+FAILED tests/unit/test_chaos.py::test_zombie_taskmanager_passes_on_producer_fencing_and_names_it
+FAILED tests/unit/test_chaos.py::test_late_burst_fails_when_the_spark_apply_exits_non_zero_even_if_the_next_check_passes
+FAILED tests/unit/test_chaos.py::test_t5_settled_waits_for_a_completed_checkpoint_after_the_restore_before_a_stop_may_run
+7 failed, 4 passed, 59 deselected in 0.35s

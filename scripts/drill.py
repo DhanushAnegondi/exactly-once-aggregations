@@ -28,6 +28,7 @@ AGG_TOPIC = "agg_1m"
 HOST_BOOTSTRAP = "127.0.0.1:9092"
 STANDBY_UP = compose("--profile", "drill", "up", "-d", "--no-deps", "taskmanager-standby")
 WINDOWS_SQL = "copy (select count(*) from serve.agg_1m) to stdout with csv"
+SELF_CANCEL = re.compile(r"The heartbeat of JobManager with id \S+ timed out\..*Triggering cancellation of task", re.DOTALL)
 
 
 def verdict(name: str, ok: bool, evidence: str) -> str:
@@ -100,10 +101,15 @@ def idle_partition_verdict(wms: tuple[float, float], rows: tuple[float, float], 
     return verdict("idle_partition", ok, evidence)
 
 
-def late_burst_verdict(hold_s: float, late_records: int, check_exit: int) -> str:
+def late_burst_verdict(hold_s: float, late_records: int, check_exit: int, apply_exit: int = 0) -> str:
     expect_late = hold_s > ALLOWED_LATENESS_S
-    ok = (late_records > 0) == expect_late and check_exit == 0
-    return verdict("late_burst", ok, f"hold_s={hold_s:g} trades_late={late_records} oracle_check_exit={check_exit}")
+    ok = (late_records > 0) == expect_late and check_exit == 0 and apply_exit == 0
+    return verdict("late_burst", ok, f"hold_s={hold_s:g} trades_late={late_records} apply_exit={apply_exit} oracle_check_exit={check_exit}")
+
+
+def silenced_by(log: str) -> str:
+    found = [name for name, hit in (("fenced", "ProducerFencedException" in log), ("self_cancel", bool(SELF_CANCEL.search(log)))) if hit]
+    return ",".join(found) or "none"
 
 
 def savepoint_path(out: str) -> str:
@@ -126,8 +132,8 @@ def late_records(run: Run) -> int:
     return sum(line.startswith("{") for line in out.splitlines())
 
 
-def fenced_lines(run: Run, since: str) -> int:
-    return run(compose("logs", "--since", since, "taskmanager")).count("ProducerFencedException")
+def old_tm_log(run: Run, since: str) -> str:
+    return run(compose("logs", "--since", since, "taskmanager"))
 
 
 def scalar(run: Run, sql: str) -> float:
@@ -190,11 +196,12 @@ def zombie_taskmanager(client: httpx.Client, file: Path, pause_s: float = 90) ->
     sh(compose("unpause", "taskmanager"))
     new_checkpoint(client)
     after = txn_epochs(sh, list(before))
-    fenced = fenced_lines(sh, paused_at)
+    log = old_tm_log(sh, paused_at)
+    silenced = silenced_by(log)
     replay.wait()
     report, _ = chaos.settle(sh, trades)
-    ok = epoch_bumped(before, after) and report.ok
-    return verdict("zombie_taskmanager", ok, f"epochs {before} -> {after} fenced_log_lines={fenced} {report.summary()}")
+    ok = epoch_bumped(before, after) and report.ok and silenced != "none"
+    return verdict("zombie_taskmanager", ok, f"epochs {before} -> {after} zombie_silenced_by={silenced} fenced_log_lines={log.count('ProducerFencedException')} {report.summary()}")
 
 
 def txn_timeout(client: httpx.Client, file: Path, timeout_ms: float = 60000, down_s: float = 180) -> str:
@@ -233,10 +240,9 @@ def late_burst(client: httpx.Client, file: Path, hold_s: float = 1200) -> str:
     replay.wait()
     _, until = chaos.settle(sh, trades)
     late = late_records(sh)
-    if hold_s > ALLOWED_LATENESS_S:
-        chaos.spark_exits(trades, until, apply=True)
+    applied = max(chaos.spark_exits(trades, until, apply=True).values()) if hold_s > ALLOWED_LATENESS_S else 0
     check = max(chaos.spark_exits(trades, until).values())
-    return late_burst_verdict(hold_s, late, check)
+    return late_burst_verdict(hold_s, late, check, applied)
 
 
 def savepoint_redeploy(client: httpx.Client, file: Path) -> str:

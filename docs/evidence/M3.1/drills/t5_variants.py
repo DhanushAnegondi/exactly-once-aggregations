@@ -48,13 +48,21 @@ def settled(client: httpx.Client, old_jid: str) -> tuple[str, str]:
         return old_jid, "NO_NEW_JOB"
     job = job_status(client)
     if job.state == "RUNNING":
-        chaos.wait(lambda: chaos.completed_checkpoint(client, job.jid) > 0 or bool(restored(client, job.jid)), "no restore info", time.sleep, timeout_s=120)
+        chaos.wait(lambda: checkpointed_after_restore(client, job.jid), "no completed checkpoint after the restore", time.sleep, timeout_s=300, step_s=3)
     return job.jid, job.state
 
 
+def latest(client: httpx.Client, jid: str) -> dict:
+    return client.get(f"/jobs/{jid}/checkpoints").json().get("latest") or {}
+
+
+def checkpointed_after_restore(client: httpx.Client, jid: str) -> bool:
+    last = latest(client, jid)
+    return (last.get("completed") or {}).get("id", -1) > (last.get("restored") or {}).get("id", -1)
+
+
 def restored(client: httpx.Client, jid: str) -> str:
-    info = (client.get(f"/jobs/{jid}/checkpoints").json().get("latest") or {}).get("restored") or {}
-    return info.get("external_path", "")
+    return (latest(client, jid).get("restored") or {}).get("external_path", "")
 
 
 def root_exception(client: httpx.Client, jid: str) -> str:

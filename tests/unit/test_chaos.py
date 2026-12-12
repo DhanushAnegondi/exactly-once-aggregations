@@ -1,5 +1,6 @@
 import argparse
 import gzip
+import importlib.util
 import inspect
 import json
 import re
@@ -584,10 +585,10 @@ def test_standby_start_never_recreates_the_jobmanager_that_runs_the_job():
     assert drill.STANDBY_UP[-1] == "taskmanager-standby"
 
 
-def test_fenced_count_reads_only_taskmanager_logs_since_the_pause():
+def test_old_taskmanager_log_is_read_only_from_the_taskmanager_since_the_pause():
     seen = []
     log = "x ProducerFencedException\ny\nz ProducerFencedException\n"
-    assert drill.fenced_lines(lambda cmd: seen.append(cmd) or log, "2026-12-12T14:30:00+00:00") == 2
+    assert drill.old_tm_log(lambda cmd: seen.append(cmd) or log, "2026-12-12T14:30:00+00:00") == log
     assert seen == [chaos.compose("logs", "--since", "2026-12-12T14:30:00+00:00", "taskmanager")]
 
 
@@ -731,3 +732,95 @@ def test_txn_timeout_is_void_and_never_pauses_when_no_open_transaction_with_data
     line = drill.txn_timeout(None, Path("capture.jsonl.gz"), 60000)
     assert line.startswith("FAIL txn_timeout: void")
     assert not any("pause" in " ".join(c) for c in txn_drill.run.cmds)
+
+
+SELF_CANCEL_LOG = (
+    "taskmanager-1  | 2026-12-12 17:04:24,817 INFO  org.apache.flink.runtime.taskexecutor.TaskExecutor           [] - The heartbeat of JobManager with id ceec2e70717ab5c7b40ff3f41542de14 timed out.\n"
+    "taskmanager-1  | 2026-12-12 17:04:24,830 INFO  org.apache.flink.runtime.taskexecutor.TaskExecutor           [] - Close JobManager connection for job 63a254521e2d61346ffcdf2bb6bf3e52.\n"
+    "taskmanager-1  | 2026-12-12 17:04:24,839 INFO  org.apache.flink.runtime.taskmanager.Task                    [] - Triggering cancellation of task code Source: trades -> PROCESS (1/1)#0\n"
+)
+FENCED_LOG = "taskmanager-1  | org.apache.kafka.common.errors.ProducerFencedException: There is a newer producer with the same transactionalId\n"
+HEARTBEAT_ONLY_LOG = SELF_CANCEL_LOG.splitlines()[0] + "\n"
+
+
+def zombie_line(monkeypatch, log, epochs=(3, 4), report=CLEAN):
+    reads = iter([{"streamagg-agg1m-0-12": e} for e in epochs])
+    monkeypatch.setattr(drill, "sh", FakeRun({"logs --since": log}))
+    monkeypatch.setattr(drill, "start", lambda client, file, holds: ([], FakeReplay()))
+    monkeypatch.setattr(drill, "taskmanagers", lambda client: 2)
+    monkeypatch.setattr(drill, "new_checkpoint", lambda client: None)
+    monkeypatch.setattr(drill, "txn_epochs", lambda run, ids=None: next(reads))
+    monkeypatch.setattr(chaos, "job_running", lambda client: True)
+    monkeypatch.setattr(chaos, "settle", lambda run, trades: (report, None))
+    return drill.zombie_taskmanager(None, Path("capture.jsonl.gz"), pause_s=0)
+
+
+def test_zombie_taskmanager_fails_when_the_old_taskmanager_shows_neither_fencing_nor_self_cancel(monkeypatch):
+    line = zombie_line(monkeypatch, "")
+    assert line.startswith("FAIL zombie_taskmanager:")
+    assert "zombie_silenced_by=none" in line
+
+
+def test_zombie_taskmanager_heartbeat_timeout_without_task_cancellation_is_not_a_self_cancel(monkeypatch):
+    assert zombie_line(monkeypatch, HEARTBEAT_ONLY_LOG).startswith("FAIL zombie_taskmanager:")
+
+
+def test_zombie_taskmanager_passes_on_self_cancel_after_jobmanager_heartbeat_timeout_and_names_it(monkeypatch):
+    line = zombie_line(monkeypatch, SELF_CANCEL_LOG)
+    assert line.startswith("PASS zombie_taskmanager:")
+    assert "zombie_silenced_by=self_cancel" in line
+
+
+def test_zombie_taskmanager_passes_on_producer_fencing_and_names_it(monkeypatch):
+    line = zombie_line(monkeypatch, FENCED_LOG)
+    assert line.startswith("PASS zombie_taskmanager:")
+    assert "zombie_silenced_by=fenced" in line
+
+
+def test_zombie_taskmanager_silenced_still_fails_without_an_epoch_bump_or_with_a_duplicate(monkeypatch):
+    assert zombie_line(monkeypatch, SELF_CANCEL_LOG, epochs=(3, 3)).startswith("FAIL")
+    dup = chaos.Report([(("BTC-USD", datetime(2026, 12, 12, 10, 1, tzinfo=UTC)), 2, 1)], [], [], [], [])
+    assert zombie_line(monkeypatch, SELF_CANCEL_LOG, report=dup).startswith("FAIL")
+
+
+def late_burst_line(monkeypatch, apply_exit, check_exit=0, hold_s=1200):
+    monkeypatch.setattr(drill, "start", lambda client, file, holds: ([trade("DOGE-USD", 1, "0.1", "1", 0)], FakeReplay()))
+    monkeypatch.setattr(chaos, "settle", lambda run, trades: (CLEAN, datetime(2026, 12, 12, 11, 0, tzinfo=UTC)))
+    monkeypatch.setattr(drill, "late_records", lambda run: 6)
+    monkeypatch.setattr(chaos, "spark_exits", lambda trades, until, apply=False: {"2026-12-12": apply_exit if apply else check_exit})
+    return drill.late_burst(None, Path("capture.jsonl.gz"), hold_s)
+
+
+def test_late_burst_fails_when_the_spark_apply_exits_non_zero_even_if_the_next_check_passes(monkeypatch):
+    line = late_burst_line(monkeypatch, apply_exit=1)
+    assert line.startswith("FAIL late_burst:")
+    assert "apply_exit=1" in line
+
+
+def test_late_burst_passes_when_apply_and_check_both_exit_zero(monkeypatch):
+    assert late_burst_line(monkeypatch, apply_exit=0).startswith("PASS late_burst:")
+
+
+def load_t5_variants():
+    path = Path(__file__).resolve().parents[2] / "docs/evidence/M3.1/drills/t5_variants.py"
+    spec = importlib.util.spec_from_file_location("t5_variants", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_t5_settled_waits_for_a_completed_checkpoint_after_the_restore_before_a_stop_may_run(monkeypatch):
+    t5 = load_t5_variants()
+    calls = []
+
+    def handler(request):
+        if request.url.path == "/jobs/overview":
+            return httpx.Response(200, json={"jobs": [{"jid": "new", "name": "agg", "state": "RUNNING", "start-time": 2}]})
+        calls.append(request.url.path)
+        completed = {"id": 396} if len(calls) >= 3 else None
+        return httpx.Response(200, json={"latest": {"restored": {"id": 395, "external_path": "file:/sp"}, "completed": completed}})
+
+    monkeypatch.setattr(t5.time, "sleep", lambda s: None)
+    client = httpx.Client(base_url="http://flink", transport=httpx.MockTransport(handler))
+    assert t5.settled(client, "old") == ("new", "RUNNING")
+    assert len(calls) >= 3
