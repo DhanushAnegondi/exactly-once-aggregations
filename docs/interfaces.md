@@ -185,7 +185,7 @@ Write rules:
   key order. Rows whose `trade_count` equals the stored row's but differ in any value column add to the
   `serve_version_conflict` count in `ops.metric`, and so do equal-count rows with different values inside one poll
   batch (counted before the collapse; one summed metric row per batch).
-- serve holds `pg_try_advisory_lock(hashtext('streamagg-serve'))` for its session; it exits when that returns false.
+- serve holds `pg_try_advisory_lock(hashtext('streamagg-serve'))` for its session; it exits 69 (EX_UNAVAILABLE) when that returns false, so `restart: on-failure` retries it until the lock frees.
 - serve advances `ops.consumer_offset` in the same transaction with `... and next_offset = :expected`. Zero rows
   updated means abort.
 - `first_seen_at` and `updated_at` are audit columns, read by the latency curve and freshness only. Every

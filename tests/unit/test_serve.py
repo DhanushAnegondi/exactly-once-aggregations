@@ -57,7 +57,7 @@ def test_conflicts_are_counted_below_the_winning_count_too():
 
 @pytest.mark.parametrize(
     ("outcome", "code"),
-    [(serve.Fenced("zombie"), 75), (TradeError("bad"), 65), ("skipped", 0)],
+    [(serve.Fenced("zombie"), 75), (TradeError("bad"), 65), ("skipped", 69), ("drained", 0)],
 )
 def test_main_exit_codes(monkeypatch, outcome, code):
     def fake_run(*args, **kwargs):

@@ -31,3 +31,9 @@ Recurring failure patterns. Newest on top. Each: pattern, why, the check that no
 - L-012 (2026-12-12, lead on tracer output): skills preloaded by an agent's frontmatter `skills:` list leave no Skill row
   in the trace; the tracer flagged pipeline-testing and cicd-data as skipped. Rule for the tracer: read each agent's
   frontmatter (.claude/agents/**/<type>.md) and count its `skills:` as loaded before flagging a skip.
+- L-013 (2026-12-12, M3.1 latency): the TaskManager dies with OutOfMemoryError: Metaspace after many job submissions in one
+  container (chaos/drills resubmit the job each run; the standby died the same way, exit 239). Live runs submit once.
+  Rule for drill and chaos briefs: restart the taskmanager before each drill or interval run; record any exit 239.
+- L-014 (2026-12-12, M3.1 drills): a lone Flink REST metric read can be stale (metrics are fetched asynchronously);
+  read twice and use the fresh value (drill.py watermark_ms fix). Starting a profile service with `compose up` without
+  `--no-deps` recreated the jobmanager and dropped the running job: always `--no-deps` for services next to a live job.

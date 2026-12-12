@@ -159,9 +159,11 @@ the lowest and highest trade_id, in a window and in the rollups; high and low ar
 ## 7. Late path and Spark correction
 
 1. Ready: the cutoff is D+1 00:10 UTC, or `--cutoff` for a drill on a same-day capture; scope is the windows of D
-   ending by cutoff - 10 min. Run only when the Flink watermark (REST, F19) is past the cutoff, so no stream fire
+   ending by cutoff - 10 min. Without `--cutoff`, run only when the Flink watermark (REST, F19) is past the cutoff, so no stream fire
    touches the scope again, and serve has caught up: the section 11 lag probe finds no data record at or after
-   `next_offset`. Refuse the day when retention has trimmed a `trades` partition (log start offset > 0) and its
+   `next_offset`. `--cutoff` is an operator override: the oracle skips its watermark check and the caller states the
+   watermark it read (the chaos harness derives the cutoff from the same 2 s bound; M3.1 live apply recorded 11:15:20 for
+   cutoff 11:05). Serve-caught-up and retention are always checked. Refuse the day when retention has trimmed a `trades` partition (log start offset > 0) and its
    earliest record is after D 00:00: the batch would miss trades the stream counted.
 2. Read `trades` earliest to the end offsets captured at start (S2), `kafka.isolation.level=read_committed` (S4,
    unverified: M1.8 spike gate; the run asserts 0 duplicate `(product_id, trade_id)`), filter `time` to the scope.

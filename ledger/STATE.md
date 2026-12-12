@@ -23,7 +23,7 @@
   watermark lag was always None (now 18.3 s on job 9ed54f74); `late_dropped` removed (PyFlink counts it only without a
   late side output); design.md topic rows say no key, retention -1. M1 CLOSED.
 - Live run since 10:33 UTC (job 9ed54f74, ingest/serve/watch): ingest REST-filled a ~2 h outage (79k trades, BTC
-  54,753 in 20 s); 63,048 landed in `trades_late` as design s5 predicts (outage > 10 min lateness). Served rows for
+  54,753 in 20 s); 63,045 landed in `trades_late` (end offset 63,048 incl. 3 txn markers) as design s5 predicts (outage > 10 min lateness). Served rows for
   08:23-10:33 are therefore short until the Spark correction runs: M3.1 evidence for "stream = batch after correction".
 - Running: workflow wpqgpv8e5 (M2.1 chaos harness, M4.1 figures).
 - 2026-12-12 ~10:50 UTC Neon (Antigravity) out of quota (resets in ~12.5 h). M4.1 design review moved to design-reviewer
@@ -38,3 +38,8 @@
   defects test-first). 10:34-10:55: 121/121 rows equal, 0 gaps, all 13,173 trades src=ws (no shared data path).
   Negative control 09:00-10:20 exit 1 (372 only in REST: the outage trades in trades_late, corrected in M3.1).
   docs/evidence/M3.2/report.md. M4.1 CLOSED after re-check fixes (e3bca50).
+- 2026-12-12 ~17:00 UTC M3.1 run (wf_3ec95096-105): live correction PASS (545 windows restated, 0 bug kinds, dry rerun
+  0 diffs, REST oracle 931/931 over 08:24-11:05, apply rerun no-op); chaos x20 PASS (0 dup/0 missing, Spark 228=228);
+  T6-T9 PASS; latency curve 5/10/30/60 s (60 s fails the SLO as predicted); T1 PASS. Fable gate BLOCK: T2 FAIL
+  (harness, fixed), T3-T5 not run (call budget), T10 exit 0. Lead fixed T10 (serve exits 69 on a held lock) and the
+  design/cutoff wording; drills continuation + re-gate next. Live pipeline restored (job 128d12d1, 30 s).

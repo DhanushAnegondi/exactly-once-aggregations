@@ -185,4 +185,4 @@ def main() -> None:
         log.exception("undecodable record; partition stopped")
         sys.exit(65)
     log.info("serve ended: %s", outcome)
-    sys.exit(0)
+    sys.exit(69 if outcome == "skipped" else 0)
