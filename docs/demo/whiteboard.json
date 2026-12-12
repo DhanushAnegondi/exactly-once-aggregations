@@ -1,0 +1,243 @@
+{
+ "title": "exactly-once-aggregations: one trade, the 2-hour gap, its correction, and 20 crashes",
+ "intro": "Every value below is copied from a committed evidence file named in the step's source panel. Live day 2026-12-12 (UTC), Coinbase Exchange public feed, local Docker: Kafka 4.4.0, Flink 2.3.1, Postgres 17.12, Spark 4.0.5.",
+ "nodes": [
+  {
+   "id": "ws",
+   "label": "Coinbase websocket"
+  },
+  {
+   "id": "trades",
+   "label": "trades (6 partitions)"
+  },
+  {
+   "id": "flink",
+   "label": "Flink 1-min window"
+  },
+  {
+   "id": "agg",
+   "label": "agg_1m topic"
+  },
+  {
+   "id": "serve",
+   "label": "serve txn -> serve.agg_1m"
+  },
+  {
+   "id": "late",
+   "label": "trades_late"
+  },
+  {
+   "id": "spark",
+   "label": "Spark correction"
+  },
+  {
+   "id": "rest",
+   "label": "REST oracle"
+  }
+ ],
+ "steps": [
+  {
+   "title": "A trade arrives on the websocket",
+   "text": "The first record in the trades topic: one match from the matches channel, kept with its Coinbase trade_id, event time and ingest wall clock.",
+   "highlight": "ws",
+   "code": "{\"product_id\": \"BTC-USD\", \"trade_id\": 1183442141, \"price\": \"47508.46\", \"size\": \"0.00021912\", \"time\": \"2026-12-12T08:23:39.102895Z\", \"received_at\": \"2026-12-12T08:23:39.168599Z\", \"src\": \"ws\"}",
+   "panels": [
+    {
+     "label": "src",
+     "text": "ws"
+    },
+    {
+     "label": "source",
+     "text": "docs/evidence/M3.1/live/trades-first-record.txt, line 1"
+    }
+   ]
+  },
+  {
+   "title": "Into trades, in Kafka transactions",
+   "text": "Ingest writes each product to its own partition with a transactional producer. End offsets of the six partitions at 11:14:51 UTC on the live day:",
+   "highlight": "trades",
+   "code": "trades:0:85640\ntrades:1:14246\ntrades:2:9387\ntrades:3:6477\ntrades:4:533\ntrades:5:5086",
+   "panels": [
+    {
+     "label": "partitions",
+     "text": "6 (BTC-USD 0 ... LTC-USD 5)"
+    },
+    {
+     "label": "source",
+     "text": "docs/evidence/M3.1/live/kafka-offsets-before.txt"
+    }
+   ]
+  },
+  {
+   "title": "Flink: 1-minute event-time window, checkpoint two-phase commit",
+   "text": "A window's output becomes visible to read_committed readers only when the checkpoint that covers it completes. Live job checkpoints from Flink REST; switching the sink to AT_LEAST_ONCE failed gate 1.",
+   "highlight": "flink",
+   "code": "$ jq -c .counts flink-checkpoints.json\n{\"restored\":1,\"total\":95,\"in_progress\":0,\"completed\":94,\"failed\":1}\n$ grep \"assert 2 < 2\" mutation-at-least-once.txt   (sink switched to AT_LEAST_ONCE)\nE       assert 2 < 2",
+   "panels": [
+    {
+     "label": "checkpoints",
+     "text": "94 completed, 1 failed"
+    },
+    {
+     "label": "duration",
+     "text": "p50 70 ms, p99 4261 ms"
+    },
+    {
+     "label": "source",
+     "text": "docs/evidence/M3.1/live/flink-checkpoints.json; docs/evidence/M1.4/mutation-at-least-once.txt"
+    }
+   ]
+  },
+  {
+   "title": "agg_1m: one record per window fire",
+   "text": "Freshness, window end to row in serve.agg_1m, on the live feed at a 30 s checkpoint interval.",
+   "highlight": "agg",
+   "code": "| Freshness p99 < 45 s (design s2) | p99 41.5 s, p50 11.3 s, max 41.5 s, 0 of 228 windows >= 45 s | PASS |",
+   "panels": [
+    {
+     "label": "p99",
+     "text": "41.5 s (target 45 s)"
+    },
+    {
+     "label": "windows",
+     "text": "228"
+    },
+    {
+     "label": "source",
+     "text": "docs/evidence/M3.1/live/README.md, line 11"
+    }
+   ]
+  },
+  {
+   "title": "serve: guarded upsert and offset compare-and-set in one Postgres transaction",
+   "text": "After chaos run A, the fold of every agg_1m record equals serve.agg_1m, and next_offset is the last data offset + 1. The negative control with the offset one short is caught.",
+   "highlight": "serve",
+   "code": "agg_1m records=228 end_offset=274 last_data_offset=272 fold_windows=228 serve_rows=228\ndiffer=0 only_in_fold=0 only_in_serve=0 next_offset=273 offset_match=True\n$ agg_fold.py serveA.csv 272   (offset one short)\ndiffer=0 only_in_fold=0 only_in_serve=0 next_offset=272 offset_match=False",
+   "panels": [
+    {
+     "label": "rows",
+     "text": "228 = 228, differ 0"
+    },
+    {
+     "label": "next_offset",
+     "text": "273 = 272 + 1"
+    },
+    {
+     "label": "source",
+     "text": "docs/evidence/M3.1/chaos/chaos-x20-agg-fold.txt"
+    }
+   ]
+  },
+  {
+   "title": "The 2-hour gap: REST refill, 63,045 trades to trades_late",
+   "text": "The live services first started at 10:33. Ingest read its committed tail (08:26) and refilled the gap from REST. Trades more than 10 minutes behind the watermark went to the late side output.",
+   "highlight": "late",
+   "code": "records 63045 distinct 63045 max_time 2026-12-12T10:21:59.964480Z\n[('BTC-USD', 50001), ('DOGE-USD', 315), ('LTC-USD', 3373), ('SOL-USD', 5636), ('XRP-USD', 3720)]",
+   "panels": [
+    {
+     "label": "late trades",
+     "text": "63045, all distinct"
+    },
+    {
+     "label": "source",
+     "text": "docs/evidence/M3.1/live/trades-late-count.txt"
+    }
+   ]
+  },
+  {
+   "title": "Spark dry run: 545 diffs, 0 bugs",
+   "text": "Spark recomputes the day from trades and diffs it with serve.agg_1m. Every diff is a correction kind; no bug kind.",
+   "highlight": "spark",
+   "code": "day=2026-12-12 windows_batch=878 windows_stream=337 diffs=545\n 2026-12-12-e5c992743342703f | missing_in_stream |   541\n 2026-12-12-e5c992743342703f | stream_behind     |     4",
+   "panels": [
+    {
+     "label": "missing_in_stream",
+     "text": "541"
+    },
+    {
+     "label": "stream_behind",
+     "text": "4"
+    },
+    {
+     "label": "bugs",
+     "text": "0"
+    },
+    {
+     "label": "source",
+     "text": "docs/evidence/M3.1/live/spark-dry1.txt; docs/evidence/M3.1/live/recon-after-apply1.txt"
+    }
+   ]
+  },
+  {
+   "title": "Apply: one transaction",
+   "text": "The apply writes the 545 corrected windows, ops.recon_run and ops.recon_diff together, keyed by run_id.",
+   "highlight": "serve",
+   "code": "run_id=2026-12-12-e5c992743342703f applied=True\nexit=0",
+   "panels": [
+    {
+     "label": "rows in scope",
+     "text": "batch 545 + stream 333"
+    },
+    {
+     "label": "source",
+     "text": "docs/evidence/M3.1/live/spark-apply1.txt; docs/evidence/M3.1/live/recon-after-apply1.txt"
+    }
+   ]
+  },
+  {
+   "title": "Dry rerun: 0 diffs",
+   "text": "After the apply, stream equals batch for the whole scope.",
+   "highlight": "spark",
+   "code": "day=2026-12-12 windows_batch=878 windows_stream=878 diffs=0",
+   "panels": [
+    {
+     "label": "windows",
+     "text": "878 = 878"
+    },
+    {
+     "label": "source",
+     "text": "docs/evidence/M3.1/live/spark-dry2.txt"
+    }
+   ]
+  },
+  {
+   "title": "Independent REST oracle: 931 of 931",
+   "text": "A separate program pages the Coinbase REST API for 08:24-11:05, buckets trades by minute and compares all 9 columns with serve.agg_1m.",
+   "highlight": "rest",
+   "code": "SUMMARY: rest_rows=931 serve_rows=931 only_in_rest=0 only_in_serve=0 differing_rows=0 gaps=0\nexit=0",
+   "panels": [
+    {
+     "label": "rows",
+     "text": "931 = 931, 0 differing"
+    },
+    {
+     "label": "source",
+     "text": "docs/evidence/M3.1/live/rest-oracle-0824-1105Z.txt"
+    }
+   ]
+  },
+  {
+   "title": "Chaos x20: 0 duplicate, 0 missing",
+   "text": "Run A: 20 forced kills (7 TaskManager, 7 broker, 6 serve) during a replay of 28,332 captured live trades, then the Python fold check and the Spark diff.",
+   "code": "stats rows=28332 rejected=0 keys=28332 duplicates=0\nday=2026-12-12 windows_batch=228 windows_stream=228 diffs=0\nkills done=20 of 20, log docs/evidence/M3.1/chaos/chaos-x20-seed1.jsonl\npython oracle until=2026-12-12T11:13:00+00:00 windows=228 serve_version_conflict=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0",
+   "panels": [
+    {
+     "label": "kills",
+     "text": "20 of 20"
+    },
+    {
+     "label": "windows",
+     "text": "228 = 228"
+    },
+    {
+     "label": "duplicates / missing",
+     "text": "0 / 0"
+    },
+    {
+     "label": "source",
+     "text": "docs/evidence/M3.1/chaos/chaos-x20-summary.txt"
+    }
+   ]
+  }
+ ]
+}
