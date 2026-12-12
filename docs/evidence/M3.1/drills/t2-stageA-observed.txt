@@ -1,0 +1,49 @@
+== old TM log since 17:02 (fencing/epoch/heartbeat/disconnect lines)
+taskmanager-1  | 2026-12-12 17:02:07,869 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] Discovered transaction coordi
+taskmanager-1  | 2026-12-12 17:02:07,906 INFO  org.apache.flink.configuration.GlobalConfiguration           [] - Loading configuration property: execution.checkpointing.externalized-checkpoint-retention, RETAIN_ON_CANCELLATION
+taskmanager-1  | 2026-12-12 17:02:07,974 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 369 with ep
+taskmanager-1  | 2026-12-12 17:02:07,976 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 371 with ep
+taskmanager-1  | 2026-12-12 17:02:07,977 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 373 with ep
+taskmanager-1  | 2026-12-12 17:02:07,978 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 381 with ep
+taskmanager-1  | 2026-12-12 17:02:07,979 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 395 with ep
+taskmanager-1  | 2026-12-12 17:02:07,981 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 397 with ep
+taskmanager-1  | 2026-12-12 17:02:07,982 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 399 with ep
+taskmanager-1  | 2026-12-12 17:02:07,983 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 401 with ep
+taskmanager-1  | 2026-12-12 17:02:07,983 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 404 with ep
+taskmanager-1  | 2026-12-12 17:02:07,984 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 409 with ep
+taskmanager-1  | 2026-12-12 17:02:07,985 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 413 with ep
+taskmanager-1  | 2026-12-12 17:02:07,987 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 416 with ep
+taskmanager-1  | 2026-12-12 17:02:07,987 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 422 with ep
+taskmanager-1  | 2026-12-12 17:02:07,988 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 426 with ep
+taskmanager-1  | 2026-12-12 17:02:07,989 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 434 with ep
+taskmanager-1  | 2026-12-12 17:02:07,990 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 436 with ep
+taskmanager-1  | 2026-12-12 17:02:07,991 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 1000 with e
+taskmanager-1  | 2026-12-12 17:02:07,992 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.producer.internals.TransactionManager [] - [Producer clientId=producer-streamagg-agg1m-0-1, transactionalId=streamagg-agg1m-0-1] ProducerId set to 1002 with e
+== standby log (task deploy lines)
+taskmanager-standby-1  | 2026-12-12 17:03:43,060 INFO  org.apache.flink.runtime.taskmanager.Task                    [] - Source: trades -> PROCESS, _stream_key_by_map_operator (1/1)#1 (27579921f975ae3
+taskmanager-standby-1  | 2026-12-12 17:03:43,061 INFO  org.apache.flink.runtime.taskmanager.Task                    [] - TumblingEventTimeWindows -> (Map -> Sink: Writer -> Sink: Committer, Map, Map -
+taskmanager-standby-1  | 2026-12-12 17:03:46,066 INFO  org.apache.flink.runtime.taskmanager.Task                    [] - Source: trades -> PROCESS, _stream_key_by_map_operator (1/1)#1 (27579921f975ae3
+taskmanager-standby-1  | 2026-12-12 17:03:46,716 INFO  org.apache.flink.runtime.taskmanager.Task                    [] - TumblingEventTimeWindows -> (Map -> Sink: Writer -> Sink: Committer, Map, Map -
+2
+== job exceptions
+jid=63a254521e2d61346ffcdf2bb6bf3e52
+1797095017609 java.util.concurrent.TimeoutException 172.20.0.5:43065-818aee java.util.concurrent.TimeoutException: Heartbeat of TaskManager with id 172.20.0.5:43065-818aee timed out. 	at org.apache.flink.runtime.jobmaster.JobMaster$Task
+checkpoints {'restored': 1, 'total': 41, 'in_progress': 0, 'completed': 38, 'failed': 3}
+172.20.0.5:43065-818aee 2 / 2
+172.20.0.7:38353-b7d678 1 / 2
+== old TM log after the pause, non-producer lines
+taskmanager-1  | 2026-12-12 17:04:24,815 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.NetworkClient [] - [Consumer clientId=KafkaSource--18457315297518813-0, groupId=null] Disconnecting from node 1 due to request t
+taskmanager-1  | 2026-12-12 17:04:24,817 INFO  org.apache.flink.runtime.taskexecutor.TaskExecutor           [] - The heartbeat of JobManager with id ceec2e70717ab5c7b40ff3f41542de14 timed out.
+taskmanager-1  | 2026-12-12 17:04:24,830 INFO  org.apache.flink.runtime.taskexecutor.TaskExecutor           [] - Close JobManager connection for job 63a254521e2d61346ffcdf2bb6bf3e52.
+taskmanager-1  | 2026-12-12 17:04:24,837 INFO  org.apache.flink.kafka.shaded.org.apache.kafka.clients.NetworkClient [] - [Consumer clientId=KafkaSource--18457315297518813-0, groupId=null] Cancelled in-flight FETCH request with cor
+taskmanager-1  | 2026-12-12 17:04:24,831 WARN  org.apache.flink.runtime.taskmanager.Task                    [] - Source: trades -> PROCESS, _stream_key_by_map_operator (1/1)#0 (27579921f975ae3765468b132124b495_381904366d6d1cee970b
+taskmanager-1  | org.apache.flink.util.FlinkException: Disconnect from JobManager responsible for 63a254521e2d61346ffcdf2bb6bf3e52.
+taskmanager-1  | 	at org.apache.flink.runtime.taskexecutor.TaskExecutor.disconnectJobManagerConnection(TaskExecutor.java:1922)
+taskmanager-1  | 	at org.apache.flink.runtime.taskexecutor.TaskExecutor.disconnectAndTryReconnectToJobManager(TaskExecutor.java:1422)
+taskmanager-1  | 	at org.apache.flink.runtime.taskexecutor.TaskExecutor$JobManagerHeartbeatListener.lambda$handleJobManagerConnectionLoss$0(TaskExecutor.java:2754)
+taskmanager-1  | 	at org.apache.flink.runtime.taskexecutor.TaskExecutor$JobManagerHeartbeatListener.handleJobManagerConnectionLoss(TaskExecutor.java:2752)
+taskmanager-1  | 	at org.apache.flink.runtime.taskexecutor.TaskExecutor$JobManagerHeartbeatListener.notifyHeartbeatTimeout(TaskExecutor.java:2735)
+taskmanager-1  | 	at org.apache.flink.runtime.heartbeat.DefaultHeartbeatMonitor.run(DefaultHeartbeatMonitor.java:158)
+taskmanager-1  | Caused by: java.util.concurrent.TimeoutException: The heartbeat of JobManager with id ceec2e70717ab5c7b40ff3f41542de14 timed out.
+taskmanager-1  | 2026-12-12 17:04:24,839 INFO  org.apache.flink.runtime.taskmanager.Task                    [] - Triggering cancellation of task code Source: trades -> PROCESS, _stream_key_by_map_operator (1/1)#0 (27579921f975ae37
+ProducerFencedException lines since pause: 0

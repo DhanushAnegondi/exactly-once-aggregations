@@ -17,6 +17,7 @@ Capture: `data/capture/live-20261212-from20261212T103400Z40m-from20261212T103400
 | T3 60000, T3 900000 | 60 s: missing only inside the pending-txn range; 900 s: 0 missing | not run | OPEN |
 | T4 1200, T4 300 | 20 min: held trades in `trades_late`, correction, `--check` exit 0; 5 min: re-fires only | not run | OPEN |
 | T5 | uids restore state; removing `sink-trades-late` fails until `--allowNonRestoredState`; conflicts 0 | not run | OPEN |
+| T2 stage A (fixed harness) | job on standby; epoch bumped; old TM logs `ProducerFencedException`; 0 dup, 0 missing | `PASS zombie_taskmanager: epochs {'streamagg-agg1m-0-221': 0, ... '-0-217': 4} -> {'-0-221': 1, ... '-0-217': 5} fenced_log_lines=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0` (exit 0) | FAIL vs design: 3 of 4 items met, no `ProducerFencedException` (below) |
 | T10 rerun (stage A) | second serve: `pg_try_advisory_lock` fails, exits non-zero | `WARNING:streamagg.serve:another serve holds the lock; exiting` (exit 69) | PASS |
 
 ## Stage A (run_id 2026-12-12-M3.1-drills-A)
@@ -28,6 +29,24 @@ mid-stream. The app image was rebuilt from ce78e2f (`docker compose build serve`
 T10 command: `docker compose --profile app run --rm --no-deps serve` next to a running serve
 (`t10-rerun.txt`). Before it, `pg_locks` showed the first serve holding advisory lock objid 745120172 (granted);
 the second serve logged the line above, `serve ended: skipped`, exit 69; the first serve kept running.
+
+T2 command: `uv run python scripts/drill.py zombie_taskmanager <15-min slice>` after `docker compose restart
+taskmanager`, 17:01:23-17:27 UTC (`t2-stageA-verdict.txt`, `t2-stageA-observed.txt`). The run used drill.py with the
+empty-epoch guard but before `replay.wait()` was added to that branch; the branch did not fire.
+- Failover: job 63a25452 has one exception, `TimeoutException: Heartbeat of TaskManager with id 172.20.0.5:43065-818aee
+  timed out` (taskmanager-1, paused). Attempt #1 of both tasks went RUNNING on `taskmanager-standby` at 17:03:43-46.
+  Checkpoints: restored 1, completed 38, failed 3.
+- Epochs: all 5 newest agg sink ids went up by exactly 1 (0->1, 1->2, 2->3, 3->4, 4->5).
+- Oracle: 0 in every diff kind.
+- Not met: 0 `ProducerFencedException` lines in the old TM log since the pause. Root cause, from its log: on unpause at
+  17:04:24 the old TM's own JobManager heartbeat had timed out, so it logged `Close JobManager connection` and
+  `Triggering cancellation` for its tasks before its producers sent anything. Flink's heartbeat fencing stopped
+  the zombie first, so Kafka never had to fence it. The fence is shown by the epoch bump, not by the zombie's log.
+  The design item stays unmet. Getting the zombie to write (for example by pausing for less than the TM-side
+  JobManager heartbeat timeout) is a design decision for the owner and was not tried.
+- Harness gap: `drill.py` `zombie_taskmanager` `ok` does not use `fenced`, so the verdict line says PASS even when
+  the design's fencing-log item is missed. Not changed in this stage.
+- `taskmanager-standby` was stopped after the run.
 
 `taskmanager-standby` was found `Exited (239)` from the earlier stage (L-013 Metaspace OOM).
 

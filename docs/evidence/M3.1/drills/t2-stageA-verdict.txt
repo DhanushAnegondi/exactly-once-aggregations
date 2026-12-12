@@ -1,0 +1,7 @@
+2026-12-12T17:01:23Z
+ Container streamagg-ingest-run-b9d445790512 Creating 
+ Container streamagg-ingest-run-b9d445790512 Created 
+2026-12-12 17:02:10,894 INFO start trades: committed tail {}
+2026-12-12 17:17:10,900 INFO replayed 8851 trades from /app/data/capture/live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz
+PASS zombie_taskmanager: epochs {'streamagg-agg1m-0-221': 0, 'streamagg-agg1m-0-220': 1, 'streamagg-agg1m-0-219': 2, 'streamagg-agg1m-0-218': 3, 'streamagg-agg1m-0-217': 4} -> {'streamagg-agg1m-0-221': 1, 'streamagg-agg1m-0-220': 2, 'streamagg-agg1m-0-219': 3, 'streamagg-agg1m-0-218': 4, 'streamagg-agg1m-0-217': 5} fenced_log_lines=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0
+exit=0
