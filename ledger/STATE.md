@@ -43,3 +43,9 @@
   T6-T9 PASS; latency curve 5/10/30/60 s (60 s fails the SLO as predicted); T1 PASS. Fable gate BLOCK: T2 FAIL
   (harness, fixed), T3-T5 not run (call budget), T10 exit 0. Lead fixed T10 (serve exits 69 on a held lock) and the
   design/cutoff wording; drills continuation + re-gate next. Live pipeline restored (job 128d12d1, 30 s).
+- 2026-12-12 ~20:00 UTC M3.1 drills continuation: T10 PASS (exit 69), T4 1200/300 PASS (day boundary untested), T5
+  drill PASS, T5 variants seen but script crashed, T2 3/4 (zombie self-cancelled, no fencing log), T3 void x2. Re-gate
+  BLOCK on T2/T3. Lead: real-broker tests for fencing and txn-timeout abort (0140493, mutant-checked), rulings D-010
+  (T2 criterion) and D-011 (T3 trigger; commit-window loss case covered by the broker test). Final drill fixes
+  running (wf_0c07d331-c01): T3 with the LSO-gap trigger, T2 verdict per D-010, t5_variants rerun, apply exit code.
+  No further re-gate loop (I-010): the final governor gate (Fable) audits M3.1 with the rest.
