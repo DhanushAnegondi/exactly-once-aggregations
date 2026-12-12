@@ -135,3 +135,13 @@ restart). Full logs: `logs/M3.1-drills-B/` (git-ignored).
   seen failing on a mutant.
 - Live pipeline restored: reset at 30000, job 0e0cd218 RUNNING, 0 exceptions, ingest/serve/watch up with `--no-deps`,
   fresh `serve.agg_1m` row 41 s after start (`t5-variants-verdict.txt`).
+
+## T3 rerun with an open-transaction trigger (D-011, b4650c8)
+
+| Drill | Command | Exit | Verdict line (verbatim) | Observed vs design | Result |
+|---|---|---|---|---|---|
+| T3 60000 | `drill.py txn_timeout <slice> --param 60000` | 0 | `PASS txn_timeout: case=expiry pending=['streamagg-agg1m-0-4'] down_ms=180000 timeout_ms=60000 lost_outside_pending_interval=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0 pending_window_ends=6 pending_range_ms=1797071700000..1797071700000 tm=unpaused` | paused when log end > LSO; pending `streamagg-agg1m-0-4` listed while paused, 6 records past the LSO, all window end 10:35 UTC; TM unpaused and rejoined (JM heartbeat timeout in TM log, no kill); 0 missing: the expired txn was aborted and replayed from the checkpoint (`t3-open-60000-verdict.txt`) | PASS |
+| T3 900000 | same, `--param 900000` | 0 | `PASS txn_timeout: case=no_expiry pending=['streamagg-agg1m-0-4'] down_ms=180000 timeout_ms=900000 lost_outside_pending_interval=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0 pending_window_ends=6 pending_range_ms=1797071700000..1797071700000 tm=unpaused` | same pending id and window as the 60000 run (same replay, same first post-checkpoint fire); 0 missing; job ended RUNNING with sink timeout 900000 (`t3-open-900000-verdict.txt`) | PASS |
+
+- Harness change test-first: RED `t3-open-txn-red.txt` (4 assertion failures on the old kill path), GREEN `t3-open-txn-green.txt`.
+- Live pipeline not restored: ingest/serve/watch stopped, drill job a2f1b679 left RUNNING; capture kept as `data/capture/live3-20261212T195851Z.jsonl.gz` (7,028 lines, gzip -t 0).

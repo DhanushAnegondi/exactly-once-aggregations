@@ -1,0 +1,5 @@
+run 2026-12-12T19:59:03Z..20:17:00Z commit b4650c8: uv run python scripts/drill.py txn_timeout <slice> --param 60000 -> exit 0
+2026-12-12 20:14:41,915 INFO replayed 8851 trades from /app/data/capture/live-20261212-from20261212T103400Z40m-from20261212T103400Z15m.jsonl.gz
+PASS txn_timeout: case=expiry pending=['streamagg-agg1m-0-4'] down_ms=180000 timeout_ms=60000 lost_outside_pending_interval=0 duplicates=0 short=0 missing=0 mismatched=0 extra=0 pending_window_ends=6 pending_range_ms=1797071700000..1797071700000 tm=unpaused
+pending window end 1797071700000 = 2026-12-12T10:35:00Z
+TM log: heartbeat of JobManager timed out 20:03:59 (paused TM self-disconnect on unpause); container not restarted (Up since 19:59)
