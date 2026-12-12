@@ -18,3 +18,11 @@
 - 2026-12-12 M2.2 CLOSED: CI green on GitHub, runs 48956411504 and 48956617768 (x2): 95 unit, 57 integration on
   postgres:17.12 + apache/kafka:4.4.0 services. Two real CI bugs fixed on the way (L-006 YAML float; obskit TV2
   marker race b457dc5). Review SHIP WITH FIXES, fixed. PLAN result 8 MET (pending later suites).
+- 2026-12-12 M1.4 CLOSED: Neon SHIP (ledger/reviews/M1.4-neon.md). Its later findings fixed by lead (8d8f5f0): obskit
+  window vertex is named `TumblingEventTimeWindows ...` and `/watermarks` returns `currentInputWatermark` only, so live
+  watermark lag was always None (now 18.3 s on job 9ed54f74); `late_dropped` removed (PyFlink counts it only without a
+  late side output); design.md topic rows say no key, retention -1. M1 CLOSED.
+- Live run since 10:33 UTC (job 9ed54f74, ingest/serve/watch): ingest REST-filled a ~2 h outage (79k trades, BTC
+  54,753 in 20 s); 63,048 landed in `trades_late` as design s5 predicts (outage > 10 min lateness). Served rows for
+  08:23-10:33 are therefore short until the Spark correction runs: M3.1 evidence for "stream = batch after correction".
+- Running: workflow wpqgpv8e5 (M2.1 chaos harness, M4.1 figures).
