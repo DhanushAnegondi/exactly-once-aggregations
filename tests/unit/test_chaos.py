@@ -511,3 +511,28 @@ def test_drill_targets_a_standby_taskmanager_that_only_starts_under_the_drill_pr
     block = (ROOT / "docker-compose.yml").read_text().split("\n  taskmanager-standby:\n")[1].split("\n\n")[0]
     assert re.search(r"^    profiles: \[drill\]$", block, re.MULTILINE)
     assert re.search(r"^    command: taskmanager$", block, re.MULTILINE)
+
+
+def test_watermark_ms_waits_for_the_first_watermark_instead_of_crashing():
+    marks = iter(["-9223372036854775808", "-9223372036854775808", "1797070000000"])
+    naps = []
+
+    def handler(request):
+        path = request.url.path
+        if path == "/jobs/overview":
+            return httpx.Response(200, json={"jobs": [{"jid": "j1", "name": "streamagg", "state": "RUNNING", "start-time": 1}]})
+        if path == "/jobs/j1":
+            return httpx.Response(200, json={"vertices": [{"id": "vw", "name": "TumblingEventTimeWindows -> Map"}]})
+        return httpx.Response(200, json=[{"id": "0.currentInputWatermark", "value": next(marks)}])
+
+    client = httpx.Client(base_url="http://flink", transport=httpx.MockTransport(handler))
+    assert drill.watermark_ms(client, sleep=naps.append) == pytest.approx(1797070000000, abs=1)
+    assert len(naps) == 2
+
+
+def test_taskmanagers_counts_registered_taskmanagers():
+    def handler(request):
+        return httpx.Response(200, json={"taskmanagers": [{"id": "a"}, {"id": "b"}]})
+
+    client = httpx.Client(base_url="http://flink", transport=httpx.MockTransport(handler))
+    assert drill.taskmanagers(client) == 2

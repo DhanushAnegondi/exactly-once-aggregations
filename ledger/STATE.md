@@ -26,3 +26,8 @@
   54,753 in 20 s); 63,048 landed in `trades_late` as design s5 predicts (outage > 10 min lateness). Served rows for
   08:23-10:33 are therefore short until the Spark correction runs: M3.1 evidence for "stream = batch after correction".
 - Running: workflow wpqgpv8e5 (M2.1 chaos harness, M4.1 figures).
+- 2026-12-12 ~10:50 UTC Neon (Antigravity) out of quota (resets in ~12.5 h). M4.1 design review moved to design-reviewer
+  on Sonnet (PLAN fallback, wf_2aa72d0b-594). M3.2 oracle was started on Neon earlier; if it fails on quota it moves
+  to fact-checker on Opus (critical: it is the independent correctness proof).
+- M2.1 harness merged (9f3a47b), review SHIP WITH FIXES (ledger/reviews/M2.1-review.md); fix round + re-check running
+  (wf_3ba4b9f8-d9c). M4.1 figures merged (e9c299a); D-008, D-009 recorded.

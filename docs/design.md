@@ -93,8 +93,9 @@ fires of one window, and a multi-row upsert touching a row twice fails), upsert 
 `update ops.consumer_offset set next_offset = :n where topic = :t and partition = :p and next_offset = :expected`.
 Zero rows updated means a zombie moved it: roll back and exit (streaming rule 3).
 
-**Hop 4, Spark -> `serve.agg_1m`.** Invariant: after an apply run for day D, every window of D equals the recompute
-of `trades` up to the recorded end offsets. One Postgres transaction writes `ops.recon_run` (`run_id` = day + sha256
+**Hop 4, Spark -> `serve.agg_1m`.** Invariant: after an apply run for day D, every window of D whose diff is a
+correction kind (`missing_in_stream`, `stream_behind`) equals the recompute of `trades` up to the recorded end
+offsets; bug kinds are recorded in `ops.recon_diff` and paged, never applied. One Postgres transaction writes `ops.recon_run` (`run_id` = day + sha256
 of the recomputed rows, insert-or-nothing), the diff rows and the guarded upserts. A rerun over the same trades is a
 no-op; a crash leaves nothing.
 

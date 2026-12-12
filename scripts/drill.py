@@ -95,9 +95,18 @@ def scalar(run: Run, sql: str) -> float:
     return float(run(psql_cmd(sql)).strip())
 
 
-def watermark_ms(client: httpx.Client) -> float:
-    now = datetime.now(UTC)
-    return now.timestamp() * 1000 - watermark_lag_s(client, job_status(client).jid, now) * 1000
+def watermark_ms(client: httpx.Client, sleep: Callable[[float], None] = time.sleep, polls: int = 60) -> float:
+    for _ in range(polls):
+        now = datetime.now(UTC)
+        lag = watermark_lag_s(client, job_status(client).jid, now)
+        if lag is not None:
+            return now.timestamp() * 1000 - lag * 1000
+        sleep(5)
+    raise TimeoutError("no window watermark")
+
+
+def taskmanagers(client: httpx.Client) -> int:
+    return len(client.get("/taskmanagers").json()["taskmanagers"])
 
 
 def new_checkpoint(client: httpx.Client, sleep: Callable[[float], None] = time.sleep) -> None:
@@ -126,6 +135,7 @@ def idle_partition(client: httpx.Client, file: Path, hold_s: float = 180) -> str
 def zombie_taskmanager(client: httpx.Client, file: Path, pause_s: float = 90) -> str:
     trades, replay = start(client, file, {})
     sh(compose("--profile", "drill", "up", "-d", "taskmanager-standby"))
+    chaos.wait(lambda: taskmanagers(client) >= 2, "standby did not register", time.sleep, timeout_s=120)
     new_checkpoint(client)
     before = txn_epochs(sh)
     sh(compose("pause", "taskmanager"))
