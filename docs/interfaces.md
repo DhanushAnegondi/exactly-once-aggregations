@@ -14,9 +14,9 @@ Transaction version stays 2 (the 4.4 default) unless the M1.4 spike pins `transa
 
 | Topic | Partitions | Key (UTF-8) | Value | Writer | Reader | Retention | Writer mode |
 |---|---|---|---|---|---|---|---|
-| `trades` | 6, set explicitly by the table below | `product_id` | trade JSON | ingest | Flink, Spark oracle, obskit | `retention.ms=604800000` (7 d) | transactional, `transactional.id=streamagg-ingest` |
-| `trades_late` | 1 | `product_id` | trade JSON | Flink side output | obskit, correction (dirty days) | 7 d | Flink 2PC, prefix `streamagg-late` |
-| `agg_1m` | 1 | `product_id` | agg JSON | Flink window | serve | 7 d | Flink 2PC, prefix `streamagg-agg1m` |
+| `trades` | 6, set explicitly by the table below | `product_id` | trade JSON | ingest | Flink, Spark oracle, obskit | `retention.ms=-1` (the archive the oracle recomputes from) | transactional, `transactional.id=streamagg-ingest` |
+| `trades_late` | 1 | none (M1.4 ruling: PyFlink's key schema serializes the whole element; 1 partition) | trade JSON | Flink side output | obskit, correction (dirty days) | 7 d | Flink 2PC, prefix `streamagg-late` |
+| `agg_1m` | 1 | none (same ruling; serve keys by payload) | agg JSON | Flink window | serve | 7 d | Flink 2PC, prefix `streamagg-agg1m` |
 
 `trades` partitions, frozen (ingest passes the partition; the default hash partitioner is never used):
 
@@ -210,6 +210,9 @@ so a replayed capture passes them; freshness lives in obskit.
 | `trade_id_gap` | consecutive windows per product where `first_trade_id <> previous last_trade_id + 1` |
 | `scale_overflow` | rows where `scale(volume) > 8` or `scale(notional) > 16` (Spark reads price and size as `DecimalType(18,8)`) |
 | `ohlc_bounds` | rows where open or close is outside `[low_price, high_price]` |
+| `notional_bounds` | rows where `notional` is outside `[volume * low_price, volume * high_price]` |
+| `recon_counts` | `ops.recon_run` rows whose `corrected` / `bugs` differ from the counts of their `ops.recon_diff` kinds |
+| `correction_lost` | corrected diff rows whose window in `serve.agg_1m` does not carry the batch values |
 
 ## Environment variables
 
