@@ -209,7 +209,7 @@ def reset(
     run(psql_cmd(RESET_SQL))
     run(job_cmd(interval_ms, txn_timeout_ms))
     wait(lambda: job_running(client), "job is not RUNNING", sleep)
-    run(compose("--profile", "app", "up", "-d", "serve"))
+    run(compose("--profile", "app", "up", "-d", "--no-deps", "serve"))
 
 
 def recovered(run: Run, client: httpx.Client, target: str, jid: str, before: int) -> bool:

@@ -243,7 +243,7 @@ def test_replay_refuses_a_capture_outside_the_data_directory():
 def test_reset_stops_the_apps_before_touching_topics_and_starts_the_job_then_serve_last():
     run = FakeRun()
     chaos.reset(run, flink(), interval_ms=10000, sleep=lambda s: None)
-    order = [run.index(n) for n in ("stop ingest serve watch", "--delete", "make topics", "truncate", "make job", "up -d serve")]
+    order = [run.index(n) for n in ("stop ingest serve watch", "--delete", "make topics", "truncate", "make job", "up -d --no-deps serve")]
     assert order == sorted(order)
     assert run.index("CHECKPOINT_INTERVAL_MS=10000") == run.index("make job")
     joined = [" ".join(c) for c in run.cmds]
