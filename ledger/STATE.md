@@ -53,3 +53,8 @@
   T5 variants, T4, T10); chaos reset --no-deps (41d7f8d). CI green on 6cc05eb (run 49019072452, incl. the real-broker
   Kafka tests). M4.2 README complete (719d4b2): demo 10 min 38 s exit 0, whiteboard, unit 180, integration 64.
   Next: README fact-check, tracer final, governor final gate (Fable).
+- 2026-12-12 ~22:40 UTC DONE. README fact-check (Sol) FAIL, 11 findings applied (74445cc). Tracer pass (79aa962) plus
+  302 trace rows recovered from llm-safe-semantic-layer after the workspace .claude symlink moved at 18:09 (L-017).
+  Final governor gate (Fable): narrow SEND-BACK (M1.2 unreviewed, T2 epoch wording, records), all fixed (6ab4324);
+  verdict ACCEPT-WITH-LIMITS. Open for the user: Coinbase market-data terms vs the public repo (unverified, 403).
+  Open findings R4, R7, R8, R9, T4 day boundary, T11/T13 not run, ops.metric growth (M1.2 note 1).
